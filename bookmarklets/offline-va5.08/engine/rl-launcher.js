@@ -16,6 +16,25 @@
     const launch = await waitForLauncher();
     const game = await launch({ mode, profileId, mods, firstTo, controller });
     if (!game) throw Error('ローカルゲームを開始できませんでした');
+    return attachRun(game, { mode, profileId, profile, controller, engine });
+  };
+  // v5.32 (user: 40Lで1みのおいて止まった): native Retry (R) / AGAIN on 40 LINES・BLITZ makes a new game
+  // object without the BOT driver. Re-attach the same BOT to it; a run started from the menus
+  // (local-game-started) or leaving to the menus cancels this.
+  let rerun = null;
+  window.addEventListener('local-game-started', () => { if (rerun) rerun.cancel = true; });
+  function watchRetry(old, run) {
+    if (rerun) rerun.cancel = true;
+    const w = rerun = { cancel: false }, t0 = Date.now();
+    const tick = () => {
+      if (w.cancel || rerun !== w || Date.now() - t0 > 10 * 60 * 1000) return;
+      const g = window.OriginalReplay?.game?.();
+      if (g && g !== old && !g._localAIPlayerName && g.isPlaying?.()) { rerun = null; try { attachRun(g, run); } catch (e) { try { probeLog('BOT 再接続: ' + e.message); } catch {} } return; }
+      setTimeout(tick, 100);
+    };
+    setTimeout(tick, 100);
+  }
+  function attachRun(game, { mode, profileId, profile, controller, engine }) {
     // TL/CUSTOM is a two-board match, whose room runner has already
     // connected exactly the configured AI sides via the original drive().
     // Attaching again here would turn a human-side board into a BOT.
@@ -59,6 +78,7 @@
       driver.begin?.();
     }
     game.on?.('end', 'local-ai-room-remove', () => window.LocalAIRoom?.remove(game));
+    if (controller === 'bot' && (mode === '40l' || mode === 'blitz')) game.on?.('end', 'local-bot-retry', () => watchRetry(game, { mode, profileId, profile, controller, engine }));
     return game;
-  };
+  }
 })();
