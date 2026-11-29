@@ -36,14 +36,14 @@
     "../tetrio-hub/tools/patch/ai-src/engine/ai-spin-planner.js"(exports, module) {
       (function spinPlannerFactory(root) {
         "use strict";
-        let W2 = 10, FULL = (1 << W2) - 1;
+        let W3 = 10, FULL = (1 << W3) - 1;
         const setWidth = (w) => {
           w = Math.max(2, Math.min(30, Math.round(Number(w)) || 10));
-          if (w !== W2) {
-            W2 = w;
-            FULL = (1 << W2) - 1;
+          if (w !== W3) {
+            W3 = w;
+            FULL = (1 << W3) - 1;
           }
-          return W2;
+          return W3;
         };
         let tables = null, rawTables = null;
         const tablesBy = {}, rawBy = {};
@@ -85,18 +85,18 @@
           return t;
         }
         function legal(rows, b, x, y) {
-          if (x + b.minx < 0 || x + b.maxx >= W2) return false;
-          const sh = x - 3, H = rows.length;
+          if (x + b.minx < 0 || x + b.maxx >= W3) return false;
+          const sh = x - 3, H2 = rows.length;
           for (let k = 0; k < b.n; k++) {
             const py = y + b.dy[k];
-            if (py >= H) return false;
+            if (py >= H2) return false;
             if (py < 0) continue;
             if (rows[py] & (sh >= 0 ? b.m[k] << sh : b.m[k] >> -sh)) return false;
           }
           return true;
         }
         function occupied(rows, x, y) {
-          return x < 0 || x >= W2 || y >= rows.length || y >= 0 && (rows[y] >> x & 1) === 1;
+          return x < 0 || x >= W3 || y >= rows.length || y >= 0 && (rows[y] >> x & 1) === 1;
         }
         function spinKind(rows, type, x, y, r, kick) {
           const cells = tables.bits[type][r];
@@ -119,11 +119,11 @@
         const qx = new Int8Array(8192), qy = new Int8Array(8192), qr = new Int8Array(8192), qt = new Int8Array(8192);
         function placements(rows, type, spawnX = 4, spawnY = 19, maxTail = 3) {
           const T = tables, shapes2 = T.bits[type], out = /* @__PURE__ */ new Map();
-          if (spawnX === 4 && W2 !== 10) {
+          if (spawnX === 4 && W3 !== 10) {
             const b = shapes2[0];
-            spawnX = Math.floor(W2 / 2) - 1;
+            spawnX = Math.floor(W3 / 2) - 1;
             if (spawnX + b.minx < 0) spawnX = -b.minx;
-            if (spawnX + b.maxx >= W2) spawnX = W2 - 1 - b.maxx;
+            if (spawnX + b.maxx >= W3) spawnX = W3 - 1 - b.maxx;
           }
           if (++gen >= 4294967280) {
             stamp.fill(0);
@@ -282,7 +282,7 @@
           for (let y = 0; y < rows.length; y++) {
             const empty = ~rows[y] & FULL;
             let r = y === 0 ? empty : reach & empty;
-            for (let k = 0; k < W2; k++) {
+            for (let k = 0; k < W3; k++) {
               const m = r | (r << 1 | r >> 1) & empty;
               if (m === r) break;
               r = m;
@@ -294,12 +294,12 @@
           return n;
         }
         function boardValue(rows, P) {
-          const H = rows.length, heights = new Array(W2).fill(0);
+          const H2 = rows.length, heights = new Array(W3).fill(0);
           let reach = 0, above = 0, sealed = 0, tuck = 0, tuckReady = 0, trap = 0, edgeCave = 0, tuckSparse = 0;
-          for (let y = 0; y < H; y++) {
+          for (let y = 0; y < H2; y++) {
             const row = rows[y], empty = ~row & FULL;
             let r = y === 0 ? empty : reach & empty;
-            for (let k = 0; k < W2; k++) {
+            for (let k = 0; k < W3; k++) {
               const n = r | (r << 1 | r >> 1) & empty;
               if (n === r) break;
               r = n;
@@ -322,23 +322,23 @@
                 }
               }
             }
-            for (let x = 0; x < W2; x++) if (!heights[x] && row >> x & 1) heights[x] = H - y;
+            for (let x = 0; x < W3; x++) if (!heights[x] && row >> x & 1) heights[x] = H2 - y;
             above |= row;
           }
           let peak = 0, bump = 0, dead = 0, sum = 0;
-          for (let x = 0; x < W2; x++) {
+          for (let x = 0; x < W3; x++) {
             peak = Math.max(peak, heights[x]);
             sum += heights[x];
             if (x) bump += Math.abs(heights[x] - heights[x - 1]);
-            const l = x ? heights[x - 1] : 99, rr = x < W2 - 1 ? heights[x + 1] : 99, d = Math.min(l, rr) - heights[x];
+            const l = x ? heights[x - 1] : 99, rr = x < W3 - 1 ? heights[x + 1] : 99, d = Math.min(l, rr) - heights[x];
             if (d >= 3) dead += d - 2;
           }
           let well = 0;
           if (P.well) {
-            for (const x of [0, W2 - 1]) {
+            for (const x of [0, W3 - 1]) {
               const bit = 1 << x;
               let n = 0;
-              for (let y = H - heights[x] - 1; y >= 0 && n < 4; y--) {
+              for (let y = H2 - heights[x] - 1; y >= 0 && n < 4; y--) {
                 if ((rows[y] | bit) === FULL && !(rows[y] & bit)) n++;
                 else break;
               }
@@ -346,17 +346,17 @@
             }
           }
           let bumpSq = 0;
-          for (let x = 1; x < W2; x++) {
+          for (let x = 1; x < W3; x++) {
             const d = heights[x] - heights[x - 1];
             bumpSq += d * d;
           }
           let ren = 0;
           if (P.ren) {
             let reach2 = 0;
-            for (let y = 0; y < H; y++) {
+            for (let y = 0; y < H2; y++) {
               const empty = ~rows[y] & FULL;
               let r = y === 0 ? empty : reach2 & empty;
-              for (let k = 0; k < W2; k++) {
+              for (let k = 0; k < W3; k++) {
                 const m = r | (r << 1 | r >> 1) & empty;
                 if (m === r) break;
                 r = m;
@@ -364,27 +364,27 @@
               reach2 = r;
               let f = 0;
               for (let b = rows[y]; b; b &= b - 1) f++;
-              if (f >= 8 && f < W2 && (empty & ~r) === 0) ren++;
+              if (f >= 8 && f < W3 && (empty & ~r) === 0) ren++;
             }
             ren = Math.min(6, ren);
           }
           let ownOver = 0;
           if (P.own) {
             let g = 0;
-            for (let y = H - 1; y >= 0; y--) {
+            for (let y = H2 - 1; y >= 0; y--) {
               let f = 0;
               for (let b = rows[y]; b; b &= b - 1) f++;
-              if (f === W2 - 1) g++;
+              if (f === W3 - 1) g++;
               else break;
             }
-            ownOver = Math.max(0, sum / W2 - g - (P.ownCap || 4));
+            ownOver = Math.max(0, sum / W3 - g - (P.ownCap || 4));
           }
           let dig = 0;
           if (P.dig) {
-            for (let x = 0; x < W2; x++) {
+            for (let x = 0; x < W3; x++) {
               const bit = 1 << x;
               let n = 0;
-              for (let y = H - heights[x] - 1; y >= 0 && n < 4; y--) {
+              for (let y = H2 - heights[x] - 1; y >= 0 && n < 4; y--) {
                 if ((rows[y] | bit) === FULL && !(rows[y] & bit)) n++;
                 else break;
               }
@@ -394,8 +394,8 @@
           let gCover = 0;
           if (P.gHole && P.gRows > 0) {
             const seg = [];
-            let y = H - 1;
-            for (; y >= Math.max(0, H - P.gRows); y--) {
+            let y = H2 - 1;
+            for (; y >= Math.max(0, H2 - P.gRows); y--) {
               const e = ~rows[y] & FULL;
               if (!rows[y] || e & e - 1) break;
               const c2 = 31 - Math.clz32(e);
@@ -414,11 +414,11 @@
           let loose = 0;
           if (P.loose) {
             let run = 0, col = -1, acc = 0;
-            for (let y = 0; y < H - (P.gRows || 0); y++) {
+            for (let y = 0; y < H2 - (P.gRows || 0); y++) {
               const e = ~rows[y] & FULL;
               const one = rows[y] && e && !(e & e - 1);
               const x = one ? 31 - Math.clz32(e) : -1;
-              if (one && H - heights[x] > y) {
+              if (one && H2 - heights[x] > y) {
                 if (x === col) run++;
                 else {
                   if (run && run < 4) acc += run;
@@ -435,16 +435,16 @@
             loose = Math.min(6, acc);
           }
           const tShape = P.tShape ? P.tShape * tShapeValue(rows, P.tShapeTable || root.LocalTShapeTable) : 0;
-          return -(P.loose || 0) * loose - (P.gHole || 0) * gCover + tShape - P.sealed * sealed - P.trap * trap - P.tuck * tuck + P.tuckReady * tuckReady - P.bump * bump - P.bumpSq * bumpSq - P.height * sum / W2 - P.peak * Math.max(0, peak - P.safePeak) - P.top * Math.max(0, peak - P.topPeak) - P.dead * dead + P.well * well - (P.edgeCave || 0) * edgeCave + (P.dig || 0) * dig + (P.ren || 0) * ren - (P.tuckSparse || 0) * tuckSparse - (P.own || 0) * ownOver * ownOver;
+          return -(P.loose || 0) * loose - (P.gHole || 0) * gCover + tShape - P.sealed * sealed - P.trap * trap - P.tuck * tuck + P.tuckReady * tuckReady - P.bump * bump - P.bumpSq * bumpSq - P.height * sum / W3 - P.peak * Math.max(0, peak - P.safePeak) - P.top * Math.max(0, peak - P.topPeak) - P.dead * dead + P.well * well - (P.edgeCave || 0) * edgeCave + (P.dig || 0) * dig + (P.ren || 0) * ren - (P.tuckSparse || 0) * tuckSparse - (P.own || 0) * ownOver * ownOver;
         }
         function tShapeKeys(rows) {
-          const H = rows.length, top = new Array(W2).fill(H), keys = [];
-          for (let x = 0; x < W2; x++) for (let y = 0; y < H; y++) if (rows[y] >> x & 1) {
+          const H2 = rows.length, top = new Array(W3).fill(H2), keys = [];
+          for (let x = 0; x < W3; x++) for (let y = 0; y < H2; y++) if (rows[y] >> x & 1) {
             top[x] = y;
             break;
           }
-          const occ = (x, y) => y >= H ? 1 : y < 0 ? 0 : rows[y] >> x & 1;
-          for (let x = 0; x <= W2 - 3; x++) {
+          const occ = (x, y) => y >= H2 ? 1 : y < 0 ? 0 : rows[y] >> x & 1;
+          for (let x = 0; x <= W3 - 3; x++) {
             let c2 = x;
             for (let d = 1; d < 3; d++) if (top[x + d] > top[c2]) c2 = x + d;
             const y0 = top[c2] - 1;
@@ -456,13 +456,13 @@
             let key = bits;
             for (const [i, yy] of [[0, y0], [1, y0 - 1]]) {
               let n = 0;
-              if (yy >= 0 && yy < H) {
+              if (yy >= 0 && yy < H2) {
                 const m = rows[yy] & ~(7 << x) & FULL;
                 for (let b = m; b; b &= b - 1) n++;
               }
               key |= (n >= 7 ? 2 : n >= 5 ? 1 : 0) << 12 + 2 * i;
             }
-            keys.push(key | (x === 0 || x === W2 - 3 ? 1 : 0) << 16);
+            keys.push(key | (x === 0 || x === W3 - 3 ? 1 : 0) << 16);
           }
           return keys;
         }
@@ -490,11 +490,11 @@
         function predictHoles(s) {
           let seed = s.seed % 2147483647;
           if (seed <= 0) seed = seed + 2147483646 || 1;
-          const rnd = () => (seed = 16807 * seed % 2147483647, (seed - 1) / 2147483646), width = s.width || W2;
+          const rnd = () => (seed = 16807 * seed % 2147483647, (seed - 1) / 2147483646), width = s.width || W3;
           let last = s.lastColumn ?? null, changed = !!s.changed;
           const out = [];
           const reroll = () => {
-            const cb = s.center ? Math.round(W2 / 5) : 0;
+            const cb = s.center ? Math.round(W3 / 5) : 0;
             let n;
             if (s.nosame && last !== null) {
               n = cb + Math.floor(rnd() * (width - 1 - 2 * cb));
@@ -600,18 +600,18 @@
         };
         function* search(state, P, out = {}) {
           setWidth(state.board[0]?.length || state.width || 10);
-          const H = state.board.length, rows = new Array(H);
-          for (let y = 0; y < H; y++) {
+          const H2 = state.board.length, rows = new Array(H2);
+          for (let y = 0; y < H2; y++) {
             let m = 0;
-            for (let x = 0; x < W2; x++) if (state.board[y][x] !== null) m |= 1 << x;
+            for (let x = 0; x < W3; x++) if (state.board[y][x] !== null) m |= 1 << x;
             rows[y] = m;
           }
           const queue = (state.queue || []).map((t) => String(t).toLowerCase()).filter((t) => tables.shapes[t]);
           const start = { combo: Math.max(0, Number(state.combo) || 0), incoming: Math.max(0, Number(P.incoming) || 0), rows, cur: String(state.falling).toLowerCase(), hold: state.hold ? String(state.hold).toLowerCase() : null, qi: 0, acc: 0, first: null, b2b: state.b2b || 0, spins: 0 };
           if (!tables.shapes[start.cur]) return null;
           let rootH = 0;
-          for (let y = 0; y < H; y++) if (rows[y]) {
-            rootH = H - y;
+          for (let y = 0; y < H2; y++) if (rows[y]) {
+            rootH = H2 - y;
             break;
           }
           const bigWave = P.bigWave > 0 && start.incoming >= P.bigWave;
@@ -633,8 +633,8 @@
                 else if (!node.hold && node.qi < queue.length) options.push([queue[node.qi], node.cur, node.qi + 1, true]);
               }
               let heightBefore = 0;
-              for (let y = 0; y < H; y++) if (node.rows[y]) {
-                heightBefore = H - y;
+              for (let y = 0; y < H2; y++) if (node.rows[y]) {
+                heightBefore = H2 - y;
                 break;
               }
               const danger = heightBefore + 0.5 * (node.incoming || 0) + 0.5 * (P.threat || 0) >= P.dangerPeak && (rootDanger || (node.gi || 0) > 0);
@@ -674,7 +674,7 @@
                       if (colW && g > 0) {
                         const cells = tables.shapes[type][p.r];
                         const cx = Math.round(cells.reduce((a, [x]) => a + x, 0) / 4 + p.x);
-                        g *= colW[Math.max(0, Math.min(W2 - 1, cx))];
+                        g *= colW[Math.max(0, Math.min(W3 - 1, cx))];
                       }
                       if (P.comboScale && combo > 1 && g > 0) g *= 1 + P.comboScale * (combo - 1);
                       if (P.donateSeal && type === "t") {
@@ -709,13 +709,13 @@
                   }
                   let rowsOut = res.rows;
                   if (!res.lines && inc > 0 && P.cancelW === 0) {
-                    const k2 = Math.min(inc, H, P.garbageCap || inc);
+                    const k2 = Math.min(inc, H2, P.garbageCap || inc);
                     rowsOut = withGarbage(res.rows, k2, P.garbageHoles, gi);
                     inc -= k2;
                     gi += k2;
                     let h = 0;
-                    for (let y = 0; y < H; y++) if (rowsOut[y]) {
-                      h = H - y;
+                    for (let y = 0; y < H2; y++) if (rowsOut[y]) {
+                      h = H2 - y;
                       break;
                     }
                     if (h >= (P.topOut || 20)) gain -= P.topOutPen ?? 1e3;
@@ -723,7 +723,7 @@
                   if (type === "t" && !(p.spin && res.lines && (p.spin === 2 || !P.tMiniWasted)) && !danger) gain -= P.wastedT;
                   const nextCur = qi < queue.length ? queue[qi] : null;
                   let hash = hold ? hold.charCodeAt(0) : 1;
-                  for (let y = 0; y < H; y++) hash = Math.imul(hash, 31) + rowsOut[y] | 0;
+                  for (let y = 0; y < H2; y++) hash = Math.imul(hash, 31) + rowsOut[y] | 0;
                   const attackNow = (node.attack || 0) + (res.lines ? attackOf(type, p.spin, res.lines, node.b2b, P.combo ? (node.combo || 0) + 1 : 1) : 0);
                   if (brk && attackNow - brk.at >= P.digRebuild) {
                     gain += brk.r;
@@ -748,8 +748,8 @@
               let m = 1;
               if (P.reserve && P.threat) {
                 let h = 0;
-                for (let y = 0; y < H; y++) if (c2.rows[y]) {
-                  h = H - y;
+                for (let y = 0; y < H2; y++) if (c2.rows[y]) {
+                  h = H2 - y;
                   break;
                 }
                 if (h + P.threat > (P.takeMax || 14)) m += P.reserve;
@@ -878,14 +878,15 @@
           mode = { allow180: options.allow180 !== false, slam: !!options.slam };
           try {
             setWidth(state.board[0]?.length || 10);
-            const H = state.board.length, rows = new Array(H);
-            for (let y = 0; y < H; y++) {
+            const H2 = state.board.length, rows = new Array(H2);
+            for (let y = 0; y < H2; y++) {
               let m = 0;
-              for (let x = 0; x < W2; x++) if (state.board[y][x] !== null && state.board[y][x] !== void 0) m |= 1 << x;
+              for (let x = 0; x < W3; x++) if (state.board[y][x] !== null && state.board[y][x] !== void 0) m |= 1 << x;
               rows[y] = m;
             }
             const key = (c2) => c2.map(([x, y]) => x + "," + y).sort().join(";"), want = key(cells), sh = tables.shapes[type];
             for (const p of placements(rows, type)) if (key(sh[p.r].map(([cx, cy]) => [p.x + cx, p.y + cy])) === want) return { x: p.x, y: p.y, r: p.r, spin: p.spin, type };
+            for (const p of placements(rows, type, 4, 19, 8)) if (key(sh[p.r].map(([cx, cy]) => [p.x + cx, p.y + cy])) === want) return { x: p.x, y: p.y, r: p.r, spin: p.spin, type };
             return null;
           } finally {
             mode = prev;
@@ -1025,7 +1026,7 @@
         "use strict";
         const SP2 = (typeof __require === "function" ? require_ai_spin_planner() : null) || root.LocalSpinPlanner;
         const COMBO_G = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 5];
-        let W2 = 10, FULL = (1 << W2) - 1;
+        let W3 = 10, FULL = (1 << W3) - 1;
         const PIECES = ["t", "s", "z", "l", "j", "i", "o"];
         const DEFAULTS = {
           // CC1 Standard (default) board weights
@@ -1126,22 +1127,22 @@
           return c2;
         }
         function heightsOf(rows) {
-          const H = rows.length, h = new Int8Array(W2);
+          const H2 = rows.length, h = new Int8Array(W3);
           let seen = 0;
-          for (let y = 0; y < H && seen !== FULL; y++) {
+          for (let y = 0; y < H2 && seen !== FULL; y++) {
             let nb = rows[y] & ~seen;
             if (!nb) continue;
             seen |= nb;
             while (nb) {
               const b = nb & -nb;
-              h[31 - Math.clz32(b)] = H - y;
+              h[31 - Math.clz32(b)] = H2 - y;
               nb ^= b;
             }
           }
           return h;
         }
         function filled(rows, x, y) {
-          return x < 0 || x >= W2 || y >= rows.length || y >= 0 && (rows[y] >> x & 1) === 1;
+          return x < 0 || x >= W3 || y >= rows.length || y >= 0 && (rows[y] >> x & 1) === 1;
         }
         const TS = { S: [[0, 0], [-1, 0], [1, 0], [0, -1]], E: [[0, 0], [0, 1], [0, -1], [1, 0]], W: [[0, 0], [0, 1], [0, -1], [-1, 0]] };
         const SHAPES = [
@@ -1170,7 +1171,7 @@
         }
         function detect(o, h, shape) {
           const hs = DET_HS[shape.n];
-          for (let x = 0; x + shape.n <= W2; x++) {
+          for (let x = 0; x + shape.n <= W3; x++) {
             for (let i = 0; i < shape.n; i++) hs[i] = h[x + i];
             if (!shape.req(o, x, hs)) continue;
             let y = shape.sy(hs), ok = true;
@@ -1200,7 +1201,7 @@
           return null;
         }
         function findTslot(rows, h) {
-          const H = rows.length, o = (x, yb) => x < 0 || x >= W2 || yb < 0 || yb < H && (rows[H - 1 - yb] >> x & 1) === 1;
+          const H2 = rows.length, o = (x, yb) => x < 0 || x >= W3 || yb < 0 || yb < H2 && (rows[H2 - 1 - yb] >> x & 1) === 1;
           let p = detect(o, h, SHAPES[0]) || detect(o, h, SHAPES[1]);
           if (!p) {
             const t = detect(o, h, TST[0]) || detect(o, h, TST[1]);
@@ -1217,15 +1218,15 @@
           const n = rows.slice();
           for (const [dx, dy] of TS[p.rot]) {
             const yb = p.y + dy;
-            if (yb >= 0 && yb < H) n[H - 1 - yb] |= 1 << p.x + dx;
+            if (yb >= 0 && yb < H2) n[H2 - 1 - yb] |= 1 << p.x + dx;
           }
-          const kept = n.filter((r) => r !== FULL), lines = H - kept.length;
-          while (kept.length < H) kept.unshift(0);
+          const kept = n.filter((r) => r !== FULL), lines = H2 - kept.length;
+          while (kept.length < H2) kept.unshift(0);
           return { lines: Math.min(3, lines), rows: kept };
         }
         function boardValue(rows, node, P, F) {
           let v = 0;
-          const H = rows.length;
+          const H2 = rows.length;
           if (node.b2b > 0) {
             v += P.backToBack + P.b2bStep * Math.min(node.b2b, P.b2bCap);
             if (P.charging && P.surgeKeep && node.b2b > P.chargeAt) {
@@ -1233,7 +1234,7 @@
               let top = 0;
               if (P.b2bBreak) {
                 const hh = heightsOf(rows);
-                for (let x = 0; x < W2; x++) if (hh[x] > top) top = hh[x];
+                for (let x = 0; x < W3; x++) if (hh[x] > top) top = hh[x];
               }
               if (!(P.oppRoom != null && s >= P.oppRoom) && !(P.b2bBreak && top + (node.pend || 0) >= P.breakSafe)) v += P.surgeKeep * P.atkW * s;
             }
@@ -1244,7 +1245,7 @@
           }
           let h = heightsOf(rows);
           let hp = 0;
-          for (let x = 0; x < W2; x++) if (h[x] > hp) hp = h[x];
+          for (let x = 0; x < W3; x++) if (h[x] > hp) hp = h[x];
           const eff = hp + (node.pend || 0);
           const ex = node.b2b > 0 && P.b2bRoom ? P.b2bRoom : 0;
           v += P.topQuarter * Math.max(0, eff - 15 - ex) + P.topHalf * Math.max(0, eff - 10 - ex);
@@ -1264,20 +1265,20 @@
             h = heightsOf(rows);
           }
           hp = 0;
-          for (let x = 0; x < W2; x++) if (h[x] > hp) hp = h[x];
+          for (let x = 0; x < W3; x++) if (h[x] > hp) hp = h[x];
           v += P.height * hp;
           if (F) F.height = hp;
           let well = 0;
-          for (let x = 1; x < W2; x++) if (h[x] <= h[well]) well = x;
+          for (let x = 1; x < W3; x++) if (h[x] <= h[well]) well = x;
           let depth = 0;
           for (let yb = h[well]; yb < 20; yb++) {
-            const r = rows[H - 1 - yb];
+            const r = rows[H2 - 1 - yb];
             if ((r | 1 << well) !== FULL) break;
             depth++;
           }
           depth = Math.min(depth, P.maxWell);
           v += P.wellDepth * depth;
-          if (depth) v += (W2 === 10 ? P.wellColumn[well] : P.wellColumn[Math.round(well * 9 / Math.max(1, W2 - 1))]) || 0;
+          if (depth) v += (W3 === 10 ? P.wellColumn[well] : P.wellColumn[Math.round(well * 9 / Math.max(1, W3 - 1))]) || 0;
           if (F) {
             F.wellDepth = depth;
             if (depth) F["wc" + well] = 1;
@@ -1285,8 +1286,8 @@
           if (P.quadClean) {
             let bad = 0;
             for (let yb = h[well]; yb < hp; yb++) {
-              const r = rows[H - 1 - yb];
-              for (let x = 0; x < W2; x++) {
+              const r = rows[H2 - 1 - yb];
+              for (let x = 0; x < W3; x++) {
                 if (x === well || r >> x & 1) continue;
                 if (yb < h[x]) {
                   bad++;
@@ -1299,10 +1300,10 @@
           }
           if (P.rowTrans) {
             let t = 0;
-            for (let y = 0; y < H; y++) {
+            for (let y = 0; y < H2; y++) {
               const r = rows[y];
               if (!r) continue;
-              const d = (r | 1 << W2) ^ (1 | r << 1);
+              const d = (r | 1 << W3) ^ (1 | r << 1);
               t += popc(d);
             }
             v += P.rowTrans * t;
@@ -1310,7 +1311,7 @@
           }
           {
             let b = -1, bs = -1, prev = well === 0 ? 1 : 0;
-            for (let i = 1; i < W2; i++) {
+            for (let i = 1; i < W3; i++) {
               if (i === well) continue;
               const d = Math.abs(h[prev] - h[i]);
               b += d;
@@ -1325,8 +1326,8 @@
           }
           let cav = 0, ov = 0, cov = 0, covSq = 0;
           for (let yb = 0; yb < hp; yb++) {
-            const r = rows[H - 1 - yb];
-            for (let x = 0; x < W2; x++) {
+            const r = rows[H2 - 1 - yb];
+            for (let x = 0; x < W3; x++) {
               if (r >> x & 1 || yb >= h[x]) continue;
               if (x > 1 && h[x - 1] <= yb - 1 && h[x - 2] <= yb) {
                 ov++;
@@ -1339,8 +1340,8 @@
               cav++;
             }
           }
-          for (let x = 0; x < W2; x++) for (let yb = h[x] - 3; yb >= 0; yb--) {
-            if (!(rows[H - 1 - yb] >> x & 1)) {
+          for (let x = 0; x < W3; x++) for (let yb = h[x] - 3; yb >= 0; yb--) {
+            if (!(rows[H2 - 1 - yb] >> x & 1)) {
               const c2 = Math.min(6, h[x] - yb - 1);
               cov += c2;
               covSq += c2 * c2;
@@ -1352,10 +1353,10 @@
             let dead = 0;
             const g0 = node.g | 0;
             for (let yb = g0; yb < hp - 1; yb++) {
-              const r = rows[H - 1 - yb], up = rows[H - 2 - yb];
-              for (let x = 0; x < W2; x++) {
+              const r = rows[H2 - 1 - yb], up = rows[H2 - 2 - yb];
+              for (let x = 0; x < W3; x++) {
                 if (r >> x & 1 || !(up >> x & 1)) continue;
-                if ((x === 0 || r >> x - 1 & 1) && (x === W2 - 1 || r >> x + 1 & 1)) dead++;
+                if ((x === 0 || r >> x - 1 & 1) && (x === W3 - 1 || r >> x + 1 & 1)) dead++;
               }
             }
             v += P.deadHole * dead;
@@ -1388,7 +1389,7 @@
           boardValue(r.rows, { b2b, hold: ctx.hold || null, tAhead: !!ctx.tAhead, pend: 0 }, P, F);
           return { F, lines: r.lines, rows: r.rows };
         }
-        function kindOf(type, spin, lines, dug, combo, g) {
+        function kindOf2(type, spin, lines, dug, combo, g) {
           if (!lines) return null;
           if (type === "t" && spin === 2) return "tspin" + Math.min(3, lines);
           if (type === "t" && spin === 1) return "tmini";
@@ -1474,26 +1475,26 @@
           return (n + (n >> 4) & 252645135) * 16843009 >> 24;
         }
         function lock(rows, type, p, g) {
-          const n = rows.slice(), H = n.length;
+          const n = rows.slice(), H2 = n.length;
           for (const [cx, cy] of SP2.__shapes()[type][p.r]) {
             const y = p.y + cy;
             if (y >= 0) n[y] |= 1 << p.x + cx;
           }
-          let full = false;
-          for (let y = 0; y < H; y++) if (n[y] === FULL) {
-            full = true;
+          let full2 = false;
+          for (let y = 0; y < H2; y++) if (n[y] === FULL) {
+            full2 = true;
             break;
           }
-          if (!full) return { rows: n, lines: 0, dug: 0 };
+          if (!full2) return { rows: n, lines: 0, dug: 0 };
           let lines = 0, dug = 0;
           const kept = [];
-          for (let y = 0; y < H; y++) {
+          for (let y = 0; y < H2; y++) {
             if (n[y] === FULL) {
               lines++;
-              if (y >= H - g) dug++;
+              if (y >= H2 - g) dug++;
             } else kept.push(n[y]);
           }
-          const out = new Array(H - kept.length).fill(0).concat(kept);
+          const out = new Array(H2 - kept.length).fill(0).concat(kept);
           return { rows: out, lines, dug };
         }
         function addGarbage(rows, n, hole) {
@@ -1580,7 +1581,7 @@
                 const cs = o.c.map(([dx, dk]) => [x + dx - ax, k + dk - ak]);
                 let ok = true;
                 for (const [X, K] of cs) {
-                  if (X < 0 || X >= W2 || K < 0 || K >= L || !((rem[K] | free[K]) >> X & 1) || (K < k || K === k && X < x) && rem[K] >> X & 1) {
+                  if (X < 0 || X >= W3 || K < 0 || K >= L || !((rem[K] | free[K]) >> X & 1) || (K < k || K === k && X < x) && rem[K] >> X & 1) {
                     ok = false;
                     break;
                   }
@@ -1609,10 +1610,10 @@
         }
         let SLOTW = -1, SLOT = null;
         function slotShapes() {
-          if (SLOTW === W2 && SLOT) return SLOT;
+          if (SLOTW === W3 && SLOT) return SLOT;
           const S = SP2.__shapes();
           SLOT = {};
-          SLOTW = W2;
+          SLOTW = W3;
           for (const t of ["s", "z", "l", "j", "i"]) {
             SLOT[t] = [];
             for (let r = 0; r < 4; r++) {
@@ -1634,12 +1635,12 @@
         const SLOT_SEEN = new Int32Array(64 * 128);
         let SLOT_STAMP = 0;
         function spinSlotBonus(rows, node, seq, P) {
-          const H = rows.length, have = /* @__PURE__ */ new Set(), SL = slotShapes();
+          const H2 = rows.length, have = /* @__PURE__ */ new Set(), SL = slotShapes();
           if (node.hold) have.add(node.hold);
           for (let i = node.qi; i < Math.min(seq.length, node.qi + (P.spinLook || 3)); i++) have.add(seq[i]);
           let top = 0;
-          while (top < H && !rows[top]) top++;
-          const y0 = Math.max(0, top - 3), y1 = Math.min(H, top + 5), covs = [];
+          while (top < H2 && !rows[top]) top++;
+          const y0 = Math.max(0, top - 3), y1 = Math.min(H2, top + 5), covs = [];
           let near = false;
           for (let y = Math.max(1, y0); y < y1; y++) {
             const e = ~rows[y] & FULL;
@@ -1653,7 +1654,7 @@
           }
           if (!covs.length || !near) return 0;
           const fits2 = (sh, x, y) => {
-            if (x + sh.minx < 0 || x + sh.maxx >= W2 || y + sh.maxy >= H) return false;
+            if (x + sh.minx < 0 || x + sh.maxx >= W3 || y + sh.maxy >= H2) return false;
             const dy = sh.dy, bm = sh.bm;
             for (let i = 0; i < dy.length; i++) {
               const yy = y + dy[i];
@@ -1721,9 +1722,9 @@
               for (const [x, y] of need.concat(tc)) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (ch(x + dx, y + dy) === ".") free.add(x + dx + "," + (y + dy));
               let lines = 0;
               for (const y of new Set(tc.map((c2) => c2[1]))) {
-                let full = true;
-                for (let x = 0; x < 10; x++) if (ch(x, y) === ".") full = false;
-                if (full) lines++;
+                let full2 = true;
+                for (let x = 0; x < 10; x++) if (ch(x, y) === ".") full2 = false;
+                if (full2) lines++;
               }
               if (lines / Math.max(1, Math.round(tc.length / 4)) < 2) continue;
               out.push({ name, h, need, block: tc.concat([...free].map((k) => k.split(",").map(Number))), lines });
@@ -1733,10 +1734,10 @@
           return out.length;
         }
         function tplTargets(rows, seq, P) {
-          if (!TPLS.length || W2 !== 10) return null;
-          const H = rows.length, at = (x, y) => y < 0 ? true : y >= H ? false : !!(rows[H - 1 - y] >> x & 1);
+          if (!TPLS.length || W3 !== 10) return null;
+          const H2 = rows.length, at = (x, y) => y < 0 ? true : y >= H2 ? false : !!(rows[H2 - 1 - y] >> x & 1);
           let top = 0;
-          for (let y = 0; y < H; y++) if (rows[H - 1 - y]) top = y + 1;
+          for (let y = 0; y < H2; y++) if (rows[H2 - 1 - y]) top = y + 1;
           const room = 4 * Math.min(seq.length, P.tplPieces || 6), found = [], only = P.tplOnly ? new Set(P.tplOnly) : null;
           for (const t of TPLS) {
             if (only && !only.has(t.name)) continue;
@@ -1762,9 +1763,9 @@
         }
         function matchTemplates(rows, frac = 1) {
           if (!TPLS.length) return [];
-          const H = rows.length, at = (x, y) => y < 0 ? true : y >= H ? false : !!(rows[H - 1 - y] >> x & 1), best = /* @__PURE__ */ new Map();
+          const H2 = rows.length, at = (x, y) => y < 0 ? true : y >= H2 ? false : !!(rows[H2 - 1 - y] >> x & 1), best = /* @__PURE__ */ new Map();
           let top = 0;
-          for (let y = 0; y < H; y++) if (rows[H - 1 - y]) top = y + 1;
+          for (let y = 0; y < H2; y++) if (rows[H2 - 1 - y]) top = y + 1;
           for (const t of TPLS) {
             for (let oy = -t.h + 1; oy <= top; oy++) {
               let ok = true;
@@ -1788,7 +1789,7 @@
           return frac >= 1 ? out.map((o) => o.name) : out;
         }
         function tplBonus(rows, T, P) {
-          const H = rows.length, at = (x, y) => y < 0 ? true : y >= H ? false : !!(rows[H - 1 - y] >> x & 1);
+          const H2 = rows.length, at = (x, y) => y < 0 ? true : y >= H2 ? false : !!(rows[H2 - 1 - y] >> x & 1);
           let best = 0;
           for (const g of T) {
             let ok = true;
@@ -1817,16 +1818,16 @@
           if (SP2.useRules) SP2.useRules({ allow180: P.allow180 !== false, slam: !!P.slam });
           {
             const w = SP2.setWidth ? SP2.setWidth(state.board[0]?.length || 10) : 10;
-            if (w !== W2) {
-              W2 = w;
-              FULL = (1 << W2) - 1;
+            if (w !== W3) {
+              W3 = w;
+              FULL = (1 << W3) - 1;
             }
-            if (W2 !== 10) P.openers = null;
+            if (W3 !== 10) P.openers = null;
           }
-          const H = state.board.length, rows0 = new Array(H);
-          for (let y = 0; y < H; y++) {
+          const H2 = state.board.length, rows0 = new Array(H2);
+          for (let y = 0; y < H2; y++) {
             let m = 0;
-            for (let x = 0; x < W2; x++) if (state.board[y][x] !== null) m |= 1 << x;
+            for (let x = 0; x < W3; x++) if (state.board[y][x] !== null) m |= 1 << x;
             rows0[y] = m;
           }
           const seq = [String(state.falling).toLowerCase(), ...(state.queue || []).map((t) => String(t).toLowerCase())].filter((t) => PIECES.includes(t));
@@ -1920,8 +1921,8 @@
           function child(node, type, p, r, hold, adv, held) {
             let rew = 0;
             if (P.protect && !r.lines) {
-              const H2 = r.rows.length;
-              for (let k = 0; k < P.protect.length; k++) if (r.rows[H2 - 1 - k] & P.protect[k]) {
+              const H3 = r.rows.length;
+              for (let k = 0; k < P.protect.length; k++) if (r.rows[H3 - 1 - k] & P.protect[k]) {
                 rew -= P.protectW;
                 break;
               }
@@ -1975,13 +1976,13 @@
               if (r.lines === 4 && combo >= 2 && node.g > 0) rew += P.renQuad;
               if (!(P.digOnlySpecial && node.b2b > 0 && !(p.spin || r.lines === 4))) rew += P.digW * r.dug;
               if (P.digSpecial && r.dug && (p.spin || r.lines === 4)) rew += P.digSpecial * r.dug;
-              if (P.followKind && kindOf(type, p.spin, r.lines, r.dug, combo, node.g) === P.followKind) rew += P.followW;
+              if (P.followKind && kindOf2(type, p.spin, r.lines, r.dug, combo, node.g) === P.followKind) rew += P.followW;
               if (P.followBias) {
-                const k = kindOf(type, p.spin, r.lines, r.dug, combo, node.g);
+                const k = kindOf2(type, p.spin, r.lines, r.dug, combo, node.g);
                 if (k && P.followBias[k]) rew += P.followW * P.followBias[k];
               }
               if (P.ban && P.ban.length || P.kindBias) {
-                const k = kindOf(type, p.spin, r.lines, r.dug, combo, node.g);
+                const k = kindOf2(type, p.spin, r.lines, r.dug, combo, node.g);
                 if (k) {
                   if (P.ban && P.ban.includes(k)) rew -= P.banW;
                   if (P.kindBias && P.kindBias[k]) rew += P.kindBias[k];
@@ -1994,7 +1995,7 @@
                 if (t0 === void 0) {
                   t0 = 0;
                   const h0 = heightsOf(node.rows);
-                  for (let x = 0; x < W2; x++) if (h0[x] > t0) t0 = h0[x];
+                  for (let x = 0; x < W3; x++) if (h0[x] > t0) t0 = h0[x];
                   node._top = t0;
                 }
                 const danger = t0 + node.pend >= P.breakSafe;
@@ -2011,7 +2012,7 @@
               if (P.tank && pend > 0 && atk > 0 && !(P.tankMin && node.combo >= 2)) {
                 const h = heightsOf(rows);
                 let top = 0;
-                for (let x = 0; x < W2; x++) if (h[x] > top) top = h[x];
+                for (let x = 0; x < W3; x++) if (h[x] > top) top = h[x];
                 if (P.tankMin && pend < P.tankMin) {
                   if (P.cancelSpin && p.spin && type !== "t") rew += P.cancelSpin * Math.min(pend, atk);
                 } else if (top + pend <= P.tankSafe && (!P.tankNeed || b2b >= 2 || findTslot(rows, h))) rew -= P.tankW * Math.min(pend, atk);
@@ -2052,9 +2053,9 @@
             }
             if (P.coverGarb && g > 0) {
               const cov = (rs, gg) => {
-                const H2 = rs.length, t = H2 - gg;
-                if (t <= 0 || t >= H2) return 0;
-                const hc = ~rs[t] & (1 << W2) - 1;
+                const H3 = rs.length, t = H3 - gg;
+                if (t <= 0 || t >= H3) return 0;
+                const hc = ~rs[t] & (1 << W3) - 1;
                 if (!hc) return 0;
                 for (let y = 0; y < t; y++) if (rs[y] & hc) return 1;
                 return 0;
@@ -2100,11 +2101,11 @@
           }
           function openBonus(rows) {
             let best2 = Infinity;
-            const H2 = rows.length;
+            const H3 = rows.length;
             for (const o of opens) {
               const t = o.rows;
               let s = 0;
-              for (let k = 0; k < t.length && k < H2; k++) s += popc(t[k] & ~rows[H2 - 1 - k]) + popc(o.empty[k] & rows[H2 - 1 - k]);
+              for (let k = 0; k < t.length && k < H3; k++) s += popc(t[k] & ~rows[H3 - 1 - k]) + popc(o.empty[k] & rows[H3 - 1 - k]);
               if (s < best2) best2 = s;
             }
             return -P.openW * best2 / 4;
@@ -2112,7 +2113,7 @@
           function wellOf(rows) {
             const h = heightsOf(rows);
             let w = 0;
-            for (let x = 1; x < W2; x++) if (h[x] <= h[w]) w = x;
+            for (let x = 1; x < W3; x++) if (h[x] <= h[w]) w = x;
             return w;
           }
           function expand(node) {
@@ -2193,35 +2194,35 @@
           }
           function openPlan(list) {
             if (!openOn) return null;
-            const H2 = rows0.length, D0 = rootCells / 4 + (rootNode.hold ? 1 : 0);
+            const H3 = rows0.length, D0 = rootCells / 4 + (rootNode.hold ? 1 : 0);
             const tEnd = Math.min(performance.now() + P.openMs, hardEnd);
             const better = (a, b) => a.ok !== b.ok ? a.ok > b.ok : a.g !== b.g ? a.g > b.g : a.ways > b.ways;
             let best2 = null;
             for (const o of opens) {
               const t = o.rows, e = o.empty, L = t.length;
               const bad = (rows) => {
-                for (let k = 0; k < e.length; k++) if (rows[H2 - 1 - k] & e[k]) return true;
+                for (let k = 0; k < e.length; k++) if (rows[H3 - 1 - k] & e[k]) return true;
                 return false;
               };
               const need = (rows) => {
                 let c2 = 0;
-                for (let k = 0; k < L; k++) c2 += popc(t[k] & ~rows[H2 - 1 - k]);
+                for (let k = 0; k < L; k++) c2 += popc(t[k] & ~rows[H3 - 1 - k]);
                 return c2;
               };
               if (bad(rows0) || !need(rows0)) continue;
               const blocked = (rows) => {
-                const top = new Int8Array(W2).fill(-1);
-                for (let x = 0; x < W2; x++) for (let k = H2 - 1; k >= 0; k--) if (rows[H2 - 1 - k] >> x & 1) {
+                const top = new Int8Array(W3).fill(-1);
+                for (let x = 0; x < W3; x++) for (let k = H3 - 1; k >= 0; k--) if (rows[H3 - 1 - k] >> x & 1) {
                   top[x] = k;
                   break;
                 }
                 let c2 = 0;
                 for (let k = 0; k < L; k++) {
-                  const row = rows[H2 - 1 - k];
-                  for (let x = 0; x < W2; x++) {
+                  const row = rows[H3 - 1 - k];
+                  for (let x = 0; x < W3; x++) {
                     if (!(t[k] >> x & 1) || row >> x & 1 || top[x] < k) continue;
                     let ok = false;
-                    for (const dir of [-1, 1]) for (let s = 1, X = x + dir; s <= 3 && X >= 0 && X < W2 && !(row >> X & 1); s++, X += dir) if (top[X] < k) {
+                    for (const dir of [-1, 1]) for (let s = 1, X = x + dir; s <= 3 && X >= 0 && X < W3 && !(row >> X & 1); s++, X += dir) if (top[X] < k) {
                       ok = true;
                       break;
                     }
@@ -2238,7 +2239,7 @@
                 if (w === void 0) {
                   const rem = [], free = [];
                   for (let k = 0; k < L + 1; k++) {
-                    const b = rows[H2 - 1 - k] || 0, tk = t[k] || 0;
+                    const b = rows[H3 - 1 - k] || 0, tk = t[k] || 0;
                     rem.push(tk & ~b);
                     free.push(FULL & ~tk & ~(e[k] || 0) & ~b);
                   }
@@ -2261,7 +2262,7 @@
               };
               const tKeep = !(rootNode.hold === "t" && seq[0] === "t");
               const tall = (rows) => {
-                for (let k = L + 1; k < H2; k++) if (rows[H2 - 1 - k]) return true;
+                for (let k = L + 1; k < H3; k++) if (rows[H3 - 1 - k]) return true;
                 return false;
               };
               const okMove = (rows, type, p) => {
@@ -2309,7 +2310,7 @@
           }
           function bookPlan(list) {
             if (!openOn) return null;
-            const H2 = rows0.length, S = SP2.__shapes();
+            const H3 = rows0.length, S = SP2.__shapes();
             let doneAny = false;
             const picks = [];
             const tEnd = Math.min(performance.now() + P.openMs, hardEnd);
@@ -2327,7 +2328,7 @@
               if (!B || !B.length) continue;
               const e = o.empty, L = o.rows.length;
               const rb = new Array(L + 6);
-              for (let k = 0; k < L + 6; k++) rb[k] = rows0[H2 - 1 - k] || 0;
+              for (let k = 0; k < L + 6; k++) rb[k] = rows0[H3 - 1 - k] || 0;
               let bad = false;
               for (let k = 0; k < e.length; k++) if (rb[k] & e[k]) {
                 bad = true;
@@ -2359,12 +2360,12 @@
                 let v = rmemo.get(key);
                 if (v !== void 0) return v;
                 if (performance.now() > tEnd) return false;
-                const full = new Array(H2).fill(0);
-                for (let k = 0; k < rows.length; k++) full[H2 - 1 - k] = rows[k];
+                const full2 = new Array(H3).fill(0);
+                for (let k = 0; k < rows.length; k++) full2[H3 - 1 - k] = rows[k];
                 v = false;
-                for (const q of SP2.placements(full, B[i].t, 4, 19, P.maxTail)) {
+                for (const q of SP2.placements(full2, B[i].t, 4, 19, P.maxTail)) {
                   const cs = S[B[i].t][q.r];
-                  if (B[i].c.every(([x, k]) => cs.some(([cx, cy]) => q.x + cx === x && H2 - 1 - (q.y + cy) === k))) {
+                  if (B[i].c.every(([x, k]) => cs.some(([cx, cy]) => q.x + cx === x && H3 - 1 - (q.y + cy) === k))) {
                     v = true;
                     break;
                   }
@@ -2440,7 +2441,7 @@
               for (const c2 of list) {
                 if (c2.dead) continue;
                 if (best2 && performance.now() > tEnd || performance.now() > hardEnd) break;
-                const m = c2.move, cells = S[m.type][m.r].map(([cx, cy]) => [m.x + cx, H2 - 1 - (m.y + cy)]);
+                const m = c2.move, cells = S[m.type][m.r].map(([cx, cy]) => [m.x + cx, H3 - 1 - (m.y + cy)]);
                 if (cells.some(([x, k]) => k < 0 || k >= L + 6)) continue;
                 const r = lock(rows0, m.type, m, 0);
                 if (r.lines) continue;
@@ -2559,7 +2560,7 @@
             if (!root.__treeDebug) return;
             const r = lock(rootNode.rows, c2.move.type, c2.move, rootNode.g);
             if (!r.lines || c2.move.spin || r.lines === 4) return;
-            const show = (rows) => rows.slice(-12).map((m) => Array.from({ length: W2 }, (_, x) => m >> x & 1 ? "#" : ".").join("")).join("\n");
+            const show = (rows) => rows.slice(-12).map((m) => Array.from({ length: W3 }, (_, x) => m >> x & 1 ? "#" : ".").join("")).join("\n");
             console.error("PLAIN", r.lines, "b2b", rootNode.b2b, "combo", rootNode.combo, "pend", rootNode.pend, "seq", seq.join(""), "hold", rootNode.hold);
             console.error(show(rootNode.rows));
             for (const k of (rootNode.children || []).slice(0, 4)) {
@@ -2630,7 +2631,7 @@
           while (!p.step(50)) ;
           return p.result();
         }
-        const api = { create, plan, setTemplates, matchTemplates, boardValue, findTslot, nextPossible, moveFeatures, weightsOf, optionsOf, kindOf, KINDS, FIT_KEYS, DEFAULTS };
+        const api = { create, plan, setTemplates, matchTemplates, boardValue, findTslot, nextPossible, moveFeatures, weightsOf, optionsOf, kindOf: kindOf2, KINDS, FIT_KEYS, DEFAULTS };
         if (typeof module !== "undefined") module.exports = api;
         else root.LocalTreePlanner = api;
       })(typeof window === "undefined" ? globalThis : window);
@@ -2641,7 +2642,7 @@
   var require_quiz_core = __commonJS({
     "../tetrio-hub/tools/ai-coach/quiz/quiz-core.js"(exports, module) {
       var QUIZ2 = (() => {
-        const W2 = 10, H = 24;
+        const W3 = 10, H2 = 24;
         const SH = { i: [[0, 0], [1, 0], [2, 0], [3, 0]], o: [[0, 0], [1, 0], [0, 1], [1, 1]], t: [[0, 0], [1, 0], [2, 0], [1, 1]], s: [[0, 0], [1, 0], [1, 1], [2, 1]], z: [[1, 0], [2, 0], [0, 1], [1, 1]], j: [[0, 0], [1, 0], [2, 0], [0, 1]], l: [[0, 0], [1, 0], [2, 0], [2, 1]] };
         const ROT = {};
         for (const k in SH) {
@@ -2676,14 +2677,14 @@
           }
           return out;
         }
-        const empty = () => Array.from({ length: H }, () => Array(W2).fill(null));
-        const filled = (B, x, y) => x < 0 || x >= W2 || y < 0 || y < H && B[y][x] !== null;
-        const fits = (B, cells) => cells.every(([x, y]) => x >= 0 && x < W2 && y >= 0 && (y >= H || B[y][x] === null));
+        const empty = () => Array.from({ length: H2 }, () => Array(W3).fill(null));
+        const filled = (B, x, y) => x < 0 || x >= W3 || y < 0 || y < H2 && B[y][x] !== null;
+        const fits = (B, cells) => cells.every(([x, y]) => x >= 0 && x < W3 && y >= 0 && (y >= H2 || B[y][x] === null));
         const TSH = { "t": [[[1, 0], [0, 1], [1, 1], [2, 1]], [[2, 1], [1, 0], [1, 1], [1, 2]], [[1, 2], [2, 1], [1, 1], [0, 1]], [[0, 1], [1, 2], [1, 1], [1, 0]]], "s": [[[1, 0], [2, 0], [0, 1], [1, 1]], [[2, 1], [2, 2], [1, 0], [1, 1]], [[1, 2], [0, 2], [2, 1], [1, 1]], [[0, 1], [0, 0], [1, 2], [1, 1]]], "z": [[[0, 0], [1, 0], [1, 1], [2, 1]], [[2, 0], [2, 1], [1, 1], [1, 2]], [[2, 2], [1, 2], [1, 1], [0, 1]], [[0, 2], [0, 1], [1, 1], [1, 0]]], "l": [[[2, 0], [0, 1], [1, 1], [2, 1]], [[2, 2], [1, 0], [1, 1], [1, 2]], [[0, 2], [2, 1], [1, 1], [0, 1]], [[0, 0], [1, 2], [1, 1], [1, 0]]], "j": [[[0, 0], [0, 1], [1, 1], [2, 1]], [[2, 0], [1, 0], [1, 1], [1, 2]], [[2, 2], [2, 1], [1, 1], [0, 1]], [[0, 2], [1, 2], [1, 1], [1, 0]]], "i": [[[0, 1], [1, 1], [2, 1], [3, 1]], [[2, 0], [2, 1], [2, 2], [2, 3]], [[3, 2], [2, 2], [1, 2], [0, 2]], [[1, 3], [1, 2], [1, 1], [1, 0]]], "o": [[[0, 0], [1, 0], [0, 1], [1, 1]], [[1, 0], [1, 1], [0, 0], [0, 1]], [[1, 1], [0, 1], [1, 0], [0, 0]], [[0, 1], [0, 0], [1, 1], [1, 0]]] }, KK = { "kicks": { "10": [[1, 0], [1, 1], [0, -2], [1, -2]], "12": [[1, 0], [1, 1], [0, -2], [1, -2]], "13": [[1, 0], [1, -2], [1, -1], [0, -2], [0, -1]], "20": [[0, 1], [-1, 1], [1, 1], [-1, 0], [1, 0]], "21": [[-1, 0], [-1, -1], [0, 2], [-1, 2]], "23": [[1, 0], [1, -1], [0, 2], [1, 2]], "30": [[-1, 0], [-1, 1], [0, -2], [-1, -2]], "31": [[-1, 0], [-1, -2], [-1, -1], [0, -2], [0, -1]], "32": [[-1, 0], [-1, 1], [0, -2], [-1, -2]], "01": [[-1, 0], [-1, -1], [0, 2], [-1, 2]], "03": [[1, 0], [1, -1], [0, 2], [1, 2]], "02": [[0, -1], [1, -1], [-1, -1], [1, 0], [-1, 0]] }, "i_kicks": { "10": [[-1, 0], [2, 0], [-1, 2], [2, -1]], "12": [[-1, 0], [2, 0], [-1, -2], [2, 1]], "13": [[1, 0]], "20": [[0, 1]], "21": [[-2, 0], [1, 0], [-2, -1], [1, 2]], "23": [[2, 0], [-1, 0], [2, -1], [-1, 2]], "30": [[1, 0], [-2, 0], [1, 2], [-2, -1]], "31": [[-1, 0]], "32": [[1, 0], [-2, 0], [1, -2], [-2, 1]], "01": [[1, 0], [-2, 0], [-2, 1], [1, -2]], "03": [[-1, 0], [2, 0], [2, 1], [-1, -2]], "02": [[0, -1]] } };
         function pathTo(B, t, target) {
-          const want = target.map((c2) => c2.join()).sort().join(";"), top = H - 1;
+          const want = target.map((c2) => c2.join()).sort().join(";"), top = H2 - 1;
           const cellsOf = (x, y, r) => TSH[t][r].map(([a, b]) => [x + a, top - (y + b)]);
-          const ok = (x, y, r) => cellsOf(x, y, r).every(([a, b]) => a >= 0 && a < W2 && b >= 0 && (b >= H || B[b][a] === null));
+          const ok = (x, y, r) => cellsOf(x, y, r).every(([a, b]) => a >= 0 && a < W3 && b >= 0 && (b >= H2 || B[b][a] === null));
           const sx = t === "o" ? 4 : 3, sy = 1, start = [sx, sy, 0];
           if (!ok(...start)) return null;
           const key = (s) => s.join(), prev = /* @__PURE__ */ new Map([[key(start), null]]), q = [start];
@@ -2726,8 +2727,8 @@
         function reach(B, cells) {
           if (!fits(B, cells)) return false;
           const mx = Math.min(...cells.map((c2) => c2[0])), sh = cells.map(([x, y]) => [x - mx, y]), w = Math.max(...sh.map((c2) => c2[0])) + 1;
-          const top = H - 2 - Math.max(...sh.map((c2) => c2[1])), seen = /* @__PURE__ */ new Set(), q = [];
-          for (let x = 0; x + w <= W2; x++) {
+          const top = H2 - 2 - Math.max(...sh.map((c2) => c2[1])), seen = /* @__PURE__ */ new Set(), q = [];
+          for (let x = 0; x + w <= W3; x++) {
             const c2 = sh.map(([a, b]) => [a + x, b + top]);
             if (fits(B, c2)) {
               q.push([x, top]);
@@ -2755,19 +2756,19 @@
         };
         function clear(B) {
           const kept = B.filter((r) => r.some((v) => v === null));
-          const n = H - kept.length;
-          while (kept.length < H) kept.push(Array(W2).fill(null));
+          const n = H2 - kept.length;
+          while (kept.length < H2) kept.push(Array(W3).fill(null));
           return { B: kept, lines: n };
         }
         function tspins(B) {
           const out = [];
-          for (let r = 0; r < 4; r++) for (let y = 0; y < H - 2; y++) for (let x = 0; x < W2; x++) {
+          for (let r = 0; r < 4; r++) for (let y = 0; y < H2 - 2; y++) for (let x = 0; x < W3; x++) {
             const c2 = TS[r].map(([dx, dy]) => [x + dx, y + dy]);
             if (!fits(B, c2) || !rests(B, c2)) continue;
             const stuck = [[0, 1], [-1, 0], [1, 0]].every(([dx, dy]) => !fits(B, c2.map(([a, b]) => [a + dx, b + dy])));
             if (!stuck && [[x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 1], [x + 1, y + 1]].filter(([a, b]) => filled(B, a, b)).length < 3) continue;
             if (c2.every(([a, b]) => {
-              for (let yy = b + 1; yy < H; yy++) if (filled(B, a, yy)) return false;
+              for (let yy = b + 1; yy < H2; yy++) if (filled(B, a, yy)) return false;
               return true;
             })) continue;
             const n = B.map((row) => row.slice());
@@ -2780,8 +2781,8 @@
         }
         function filler(B, t, prot) {
           let best = null;
-          for (const sh of ROT[t]) for (let x = 0; x < W2; x++) {
-            let c2 = sh.map(([a, b]) => [a + x, b + H - 3]);
+          for (const sh of ROT[t]) for (let x = 0; x < W3; x++) {
+            let c2 = sh.map(([a, b]) => [a + x, b + H2 - 3]);
             if (!fits(B, c2)) continue;
             while (fits(B, c2.map(([a, b]) => [a, b - 1]))) c2 = c2.map(([a, b]) => [a, b - 1]);
             if (c2.some(([a, b]) => b >= 20 || prot.has(a + "," + b)) || !pathTo(B, t, c2)) continue;
@@ -2805,11 +2806,11 @@
           }
           const slotCells = [];
           tpl.empty.forEach((m, y) => {
-            for (let x = 0; x < W2; x++) if (m >> x & 1) slotCells.push([x, y]);
+            for (let x = 0; x < W3; x++) if (m >> x & 1) slotCells.push([x, y]);
           });
           const protOf = () => {
             const s = /* @__PURE__ */ new Set();
-            for (const [x, y] of left.flatMap((p) => p.c).concat(slotCells)) for (let yy = y; yy < H; yy++) s.add(x + "," + yy);
+            for (const [x, y] of left.flatMap((p) => p.c).concat(slotCells)) for (let yy = y; yy < H2; yy++) s.add(x + "," + yy);
             return s;
           };
           const can = (t) => left.findIndex((p) => p.t === t && fits(B, p.c) && rests(B, p.c) && pathTo(B, t, p.c));
@@ -2882,7 +2883,7 @@
                 continue;
               }
               const prot = /* @__PURE__ */ new Set();
-              for (const [x, y] of ts.c) for (let yy = y; yy < H; yy++) prot.add(x + "," + yy);
+              for (const [x, y] of ts.c) for (let yy = y; yy < H2; yy++) prot.add(x + "," + yy);
               const c2 = filler(B, cur, prot);
               if (!c2) return WHY.w = 9, null;
               if (place(cur, c2, false, true)) {
@@ -2905,14 +2906,14 @@
           return best;
         }
         function nextMove(tpl, board, known, hold0) {
-          const B = Array.from({ length: H }, (_, y) => Array.from({ length: W2 }, (_2, x) => board[y] && board[y][x] ? "g" : null));
+          const B = Array.from({ length: H2 }, (_, y) => Array.from({ length: W3 }, (_2, x) => board[y] && board[y][x] ? "g" : null));
           const st = plan(tpl, 0, known.map((t) => String(t).toLowerCase()), hold0 ? String(hold0).toLowerCase() : null, B);
           if (!st || !st.length) return null;
           if (!st[0].cells) return st[1] && st[1].cells ? { t: st[1].t, cells: st[1].cells, hold: true, spin: st[1].spin || 0 } : null;
           return { t: st[0].t, cells: st[0].cells, hold: !!st[0].hold, spin: st[0].spin || 0 };
         }
         function movesFrom(tpl, board, known, hold0) {
-          const B = Array.from({ length: H }, (_, y) => Array.from({ length: W2 }, (_2, x) => board[y] && board[y][x] ? "g" : null));
+          const B = Array.from({ length: H2 }, (_, y) => Array.from({ length: W3 }, (_2, x) => board[y] && board[y][x] ? "g" : null));
           const st = plan(tpl, 0, known.map((t) => String(t).toLowerCase()), hold0 ? String(hold0).toLowerCase() : null, B);
           if (!st) return null;
           const out = [];
@@ -2928,7 +2929,7 @@
         }
         const fireMove = (board, known, hold0) => nextMove({ book: [], empty: [], then: ["x"] }, board, known, hold0);
         const canBuild = (tpl, known, hold0, strict) => !!plan(tpl, 0, known.map((t) => String(t).toLowerCase()), hold0 ? String(hold0).toLowerCase() : null) && (!strict || WHY.built);
-        return { build, canBuild, nextMove, movesFrom, fireMove, bagSeq, W: W2, H, WHY, TSH, KK };
+        return { build, canBuild, nextMove, movesFrom, fireMove, bagSeq, W: W3, H: H2, WHY, TSH, KK };
       })();
       if (typeof module !== "undefined") module.exports = QUIZ2;
     }
@@ -2956,16 +2957,125 @@
   // ../tetrio-hub/tools/butter/opener-lib.json
   var opener_lib_default = [{ name: "11\u5206\u306E1\u5F15\u3044\u305F\u3089\u59A5\u5354\u3057\u304B\u3067\u304D\u306A\u3044\u7832", en: "1-11th Compromise Cannon / 2nd bag", ja: true, rows: [1007, 1015, 999, 1015, 967, 207, 15], empty: [0, 8, 24, 8, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [1, 0], [2, 0], [3, 0]] }, { t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "o", c: [[1, 1], [2, 1], [1, 2], [2, 2]] }, { t: "o", c: [[2, 5], [3, 5], [2, 6], [3, 6]] }, { t: "t", c: [[7, 0], [6, 1], [7, 1], [7, 2]] }, { t: "s", c: [[2, 3], [1, 4], [2, 4], [1, 5]] }, { t: "s", c: [[8, 3], [7, 4], [8, 4], [7, 5]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[5, 2], [6, 2], [4, 3], [5, 3]] }, { t: "j", c: [[0, 1], [0, 2], [0, 3], [1, 3]] }, { t: "j", c: [[0, 4], [0, 5], [0, 6], [1, 6]] }, { t: "l", c: [[8, 0], [9, 0], [8, 1], [8, 2]] }, { t: "l", c: [[6, 3], [7, 3], [6, 4], [6, 5]] }], then: ["tspin3", "tspin2"] }, { name: "3D Cannon", en: "3D Cannon / Second Bag", ja: false, rows: [1011, 1015, 995, 1011, 1015, 1008, 248], empty: [0, 8, 28, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 1], [0, 2], [0, 3], [0, 4]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[5, 5], [6, 5], [5, 6], [6, 6]] }, { t: "t", c: [[4, 3], [5, 3], [6, 3], [5, 4]] }, { t: "s", c: [[0, 0], [1, 0], [1, 1], [2, 1]] }, { t: "s", c: [[8, 4], [7, 5], [8, 5], [7, 6]] }, { t: "z", c: [[4, 0], [4, 1], [5, 1], [5, 2]] }, { t: "z", c: [[7, 3], [8, 3], [6, 4], [7, 4]] }, { t: "j", c: [[5, 0], [6, 0], [6, 1], [6, 2]] }, { t: "j", c: [[1, 2], [1, 3], [1, 4], [2, 4]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }, { t: "l", c: [[4, 4], [4, 5], [3, 6], [4, 6]] }], then: ["tspin2", "tspin2"] }, { name: "4-Wide Setups", en: "4-Wide Setups / Center 4 Wide", ja: false, rows: [1015, 1019, 1011, 1019, 963, 775, 769, 769], empty: [0, 4, 12, 4, 0, 0, 0, 0], book: [{ t: "i", c: [[7, 0], [7, 1], [7, 2], [7, 3]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[8, 6], [9, 6], [8, 7], [9, 7]] }, { t: "t", c: [[6, 0], [5, 1], [6, 1], [6, 2]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[5, 3], [6, 3], [6, 4], [7, 4]] }, { t: "z", c: [[4, 0], [5, 0], [3, 1], [4, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[1, 3], [1, 4], [1, 5], [2, 5]] }, { t: "l", c: [[8, 2], [9, 2], [8, 3], [8, 4]] }, { t: "l", c: [[9, 3], [9, 4], [8, 5], [9, 5]] }], then: ["tspin3"] }, { name: "5% Cannon v2", en: "5% Cannon v2 / Bag 2", ja: false, rows: [1015, 1019, 1011, 1019, 963, 391, 7, 7], empty: [0, 4, 12, 4, 0, 0, 0, 0], book: [{ t: "i", c: [[1, 3], [1, 4], [1, 5], [1, 6]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[7, 0], [8, 0], [7, 1], [8, 1]] }, { t: "o", c: [[8, 3], [9, 3], [8, 4], [9, 4]] }, { t: "t", c: [[6, 0], [5, 1], [6, 1], [6, 2]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[6, 4], [7, 4], [7, 5], [8, 5]] }, { t: "z", c: [[4, 0], [5, 0], [3, 1], [4, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[7, 2], [5, 3], [6, 3], [7, 3]] }, { t: "l", c: [[9, 0], [9, 1], [8, 2], [9, 2]] }, { t: "l", c: [[2, 5], [2, 6], [1, 7], [2, 7]] }], then: ["tspin3"] }, { name: "ADT Opener", en: "ADT Opener / Early I TSD route", ja: false, rows: [887, 1015, 995, 7, 7, 7, 13], empty: [0, 8, 28, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 1], [0, 2], [0, 3], [0, 4]] }, { t: "i", c: [[6, 2], [7, 2], [8, 2], [9, 2]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "s", c: [[5, 0], [6, 0], [6, 1], [7, 1]] }, { t: "s", c: [[1, 4], [0, 5], [1, 5], [0, 6]] }, { t: "z", c: [[4, 0], [4, 1], [5, 1], [5, 2]] }, { t: "j", c: [[1, 1], [1, 2], [1, 3], [2, 3]] }, { t: "j", c: [[2, 4], [2, 5], [2, 6], [3, 6]] }, { t: "l", c: [[0, 0], [1, 0], [2, 0], [2, 1]] }], then: ["tspin2"] }, { name: "Air TSD", en: "Air TSD", ja: false, rows: [267, 1019, 1009, 259, 2], empty: [0, 4, 14, 0, 0], book: [{ t: "i", c: [[4, 2], [5, 2], [6, 2], [7, 2]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "z", c: [[0, 2], [0, 3], [1, 3], [1, 4]] }, { t: "j", c: [[8, 0], [6, 1], [7, 1], [8, 1]] }, { t: "l", c: [[3, 0], [3, 1], [4, 1], [5, 1]] }], then: ["tspin2"] }, { name: "Aitch Stacking", en: "Aitch Stacking / Second and Third Bag", ja: false, rows: [1019, 1021, 1017, 1021, 1009, 1011, 192], empty: [0, 2, 6, 2, 0, 0, 0], book: [{ t: "i", c: [[5, 0], [6, 0], [7, 0], [8, 0]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[6, 1], [7, 1], [6, 2], [7, 2]] }, { t: "o", c: [[7, 3], [8, 3], [7, 4], [8, 4]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [3, 2]] }, { t: "s", c: [[9, 0], [8, 1], [9, 1], [8, 2]] }, { t: "s", c: [[5, 3], [4, 4], [5, 4], [4, 5]] }, { t: "z", c: [[4, 0], [4, 1], [5, 1], [5, 2]] }, { t: "z", c: [[7, 5], [8, 5], [6, 6], [7, 6]] }, { t: "j", c: [[4, 2], [2, 3], [3, 3], [4, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[6, 3], [6, 4], [5, 5], [6, 5]] }], then: ["tspin3", "tspin2"] }, { name: "Ajanba TSD", en: "Ajanba TSD", ja: false, rows: [1015, 995, 947, 1], empty: [8, 28, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "z", c: [[5, 1], [6, 1], [4, 2], [5, 2]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "l", c: [[7, 1], [7, 2], [8, 2], [9, 2]] }], then: ["tspin2"] }, { name: "Ajanba TSD \u305D\u306E2", en: "Ajanba TSD / Second Bag and later", ja: false, rows: [1015, 995, 959, 799, 903, 903], empty: [0, 0, 64, 224, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[1, 3], [2, 3], [1, 4], [2, 4]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[2, 2], [3, 2], [3, 3], [4, 3]] }, { t: "z", c: [[5, 1], [6, 1], [4, 2], [5, 2]] }, { t: "z", c: [[8, 3], [9, 3], [7, 4], [8, 4]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[9, 4], [7, 5], [8, 5], [9, 5]] }, { t: "l", c: [[7, 1], [7, 2], [8, 2], [9, 2]] }, { t: "l", c: [[0, 4], [0, 5], [1, 5], [2, 5]] }], then: ["tspin2", "tspin2"] }, { name: "\u30A2\u30EB\u30D0\u30C8\u30ED\u30B9SP", en: "Albatross Special / Introduction", ja: true, rows: [570, 1019, 1009, 536], empty: [0, 4, 14, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[3, 0], [4, 0], [3, 1], [4, 1]] }, { t: "s", c: [[1, 0], [0, 1], [1, 1], [0, 2]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[8, 1], [6, 2], [7, 2], [8, 2]] }, { t: "l", c: [[5, 0], [5, 1], [6, 1], [7, 1]] }], then: ["tspin2"] }, { name: "Albatross Special (Mirrored)", en: "Albatross Special / Mirrored Setup", ja: false, rows: [369, 895, 575, 97], empty: [0, 128, 448, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "o", c: [[5, 0], [6, 0], [5, 1], [6, 1]] }, { t: "s", c: [[4, 2], [5, 2], [5, 3], [6, 3]] }, { t: "z", c: [[8, 0], [8, 1], [9, 1], [9, 2]] }, { t: "j", c: [[4, 0], [2, 1], [3, 1], [4, 1]] }, { t: "l", c: [[1, 1], [1, 2], [2, 2], [3, 2]] }], then: ["tspin2"] }, { name: "\u30A2\u30EB\u30D0\u30C8\u30ED\u30B9TSD", en: "Albatross Special / Albatross TSD", ja: true, rows: [117, 1015, 995, 49], empty: [0, 8, 28, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "o", c: [[4, 0], [5, 0], [4, 1], [5, 1]] }, { t: "s", c: [[2, 0], [1, 1], [2, 1], [1, 2]] }, { t: "z", c: [[5, 2], [6, 2], [4, 3], [5, 3]] }, { t: "j", c: [[9, 1], [7, 2], [8, 2], [9, 2]] }, { t: "l", c: [[6, 0], [6, 1], [7, 1], [8, 1]] }], then: ["tspin2"] }, { name: "\u7121\u540D\u7832", en: "Albatross Special / Pelican Opener", ja: true, rows: [738, 1007, 967, 608], empty: [0, 16, 56, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "s", c: [[1, 0], [0, 1], [1, 1], [0, 2]] }, { t: "z", c: [[2, 1], [3, 1], [1, 2], [2, 2]] }, { t: "j", c: [[5, 0], [6, 0], [7, 0], [5, 1]] }, { t: "l", c: [[6, 1], [6, 2], [5, 3], [6, 3]] }], then: ["tspin2"] }, { name: "Antifate TSD", en: "Antifate TSD / Standard Setups", ja: false, rows: [927, 1007, 967, 15], empty: [0, 16, 56, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "t", c: [[2, 0], [3, 0], [4, 0], [3, 1]] }, { t: "s", c: [[5, 1], [6, 1], [6, 2], [7, 2]] }, { t: "z", c: [[1, 0], [1, 1], [2, 1], [2, 2]] }, { t: "j", c: [[7, 0], [8, 0], [9, 0], [7, 1]] }, { t: "l", c: [[1, 2], [1, 3], [2, 3], [3, 3]] }], then: ["tspin2"] }, { name: "Antifate TSD \u305D\u306E2", en: "Antifate TSD / Continuations", ja: false, rows: [927, 1007, 967, 911, 903, 903, 902, 896, 512], empty: [0, 16, 56, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[9, 5], [9, 6], [9, 7], [9, 8]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "o", c: [[7, 6], [8, 6], [7, 7], [8, 7]] }, { t: "t", c: [[2, 0], [3, 0], [4, 0], [3, 1]] }, { t: "s", c: [[5, 1], [6, 1], [6, 2], [7, 2]] }, { t: "s", c: [[9, 3], [8, 4], [9, 4], [8, 5]] }, { t: "z", c: [[1, 0], [1, 1], [2, 1], [2, 2]] }, { t: "z", c: [[0, 4], [0, 5], [1, 5], [1, 6]] }, { t: "j", c: [[7, 0], [8, 0], [9, 0], [7, 1]] }, { t: "j", c: [[1, 4], [2, 4], [2, 5], [2, 6]] }, { t: "l", c: [[1, 2], [1, 3], [2, 3], [3, 3]] }, { t: "l", c: [[7, 3], [8, 3], [7, 4], [7, 5]] }], then: ["tspin2"] }, { name: "Ascii Cannon", en: "Ascii Cannon / Bag 2", ja: false, rows: [1015, 1019, 1011, 1019, 483, 231, 227], empty: [0, 4, 12, 4, 0, 0, 0], book: [{ t: "i", c: [[1, 1], [1, 2], [1, 3], [1, 4]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "o", c: [[5, 0], [6, 0], [5, 1], [6, 1]] }, { t: "o", c: [[6, 5], [7, 5], [6, 6], [7, 6]] }, { t: "t", c: [[4, 0], [3, 1], [4, 1], [4, 2]] }, { t: "s", c: [[9, 0], [8, 1], [9, 1], [8, 2]] }, { t: "s", c: [[9, 2], [8, 3], [9, 3], [8, 4]] }, { t: "z", c: [[6, 2], [6, 3], [7, 3], [7, 4]] }, { t: "z", c: [[1, 5], [2, 5], [0, 6], [1, 6]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[5, 2], [3, 3], [4, 3], [5, 3]] }, { t: "l", c: [[7, 0], [8, 0], [7, 1], [7, 2]] }, { t: "l", c: [[5, 4], [6, 4], [5, 5], [5, 6]] }], then: ["tspin3"] }, { name: "\u622F(\u3042\u3058\u3083\u3089)\u30B9\u30D4\u30F3", en: "Azyara Spin", ja: true, rows: [1019, 1021, 1017, 1021, 481, 227, 51, 19], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [6, 1], [6, 2], [6, 3]] }, { t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[7, 0], [8, 0], [7, 1], [8, 1]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "t", c: [[5, 0], [4, 1], [5, 1], [5, 2]] }, { t: "s", c: [[4, 3], [5, 3], [5, 4], [6, 4]] }, { t: "s", c: [[5, 5], [4, 6], [5, 6], [4, 7]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[7, 2], [8, 2], [8, 3], [8, 4]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[7, 3], [7, 4], [6, 5], [7, 5]] }], then: ["tspin3"] }, { name: "BT\u7832", en: "BT Cannon / Basic Opening", ja: true, rows: [1007, 1015, 995, 231, 111, 32, 48], empty: [0, 8, 28, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [1, 0], [2, 0], [3, 0]] }, { t: "i", c: [[0, 4], [1, 4], [2, 4], [3, 4]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "t", c: [[0, 1], [1, 1], [2, 1], [1, 2]] }, { t: "s", c: [[7, 0], [6, 1], [7, 1], [6, 2]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[5, 2], [5, 3], [6, 3], [6, 4]] }, { t: "j", c: [[7, 2], [8, 2], [9, 2], [7, 3]] }, { t: "l", c: [[0, 2], [0, 3], [1, 3], [2, 3]] }, { t: "l", c: [[5, 4], [5, 5], [4, 6], [5, 6]] }], then: ["tspin2"] }, { name: "Special \u03B2", en: "BT Cannon / Special \u03B2 \u25CF-hiro", ja: false, rows: [1007, 1015, 995, 999, 1007, 736, 48], empty: [0, 0, 16, 24, 16, 0, 0], book: [{ t: "i", c: [[5, 0], [6, 0], [7, 0], [8, 0]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[6, 1], [7, 1], [6, 2], [7, 2]] }, { t: "o", c: [[6, 4], [7, 4], [6, 5], [7, 5]] }, { t: "t", c: [[1, 0], [2, 0], [3, 0], [2, 1]] }, { t: "s", c: [[9, 0], [8, 1], [9, 1], [8, 2]] }, { t: "s", c: [[1, 3], [2, 3], [2, 4], [3, 4]] }, { t: "z", c: [[0, 0], [0, 1], [1, 1], [1, 2]] }, { t: "j", c: [[4, 1], [5, 1], [5, 2], [5, 3]] }, { t: "j", c: [[0, 2], [0, 3], [0, 4], [1, 4]] }, { t: "l", c: [[6, 3], [7, 3], [8, 3], [8, 4]] }, { t: "l", c: [[5, 4], [5, 5], [4, 6], [5, 6]] }], then: ["tspin2"] }, { name: "BT\u7832 \u305D\u306E2", en: "BT Cannon / BT Cannon C-Spin", ja: true, rows: [895, 959, 799, 831, 895, 783, 904], empty: [0, 0, 128, 192, 128, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[0, 1], [1, 1], [0, 2], [1, 2]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "t", c: [[3, 1], [4, 1], [5, 1], [4, 2]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "s", c: [[4, 3], [5, 3], [5, 4], [6, 4]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[2, 4], [2, 5], [3, 5], [3, 6]] }, { t: "j", c: [[2, 2], [0, 3], [1, 3], [2, 3]] }, { t: "j", c: [[3, 2], [3, 3], [3, 4], [4, 4]] }, { t: "l", c: [[0, 0], [1, 0], [2, 0], [2, 1]] }, { t: "l", c: [[8, 4], [8, 5], [7, 6], [8, 6]] }], then: ["tspin2"] }, { name: "BT\u7832 \u305D\u306E3", en: "BT Cannon / BT Shifted", ja: true, rows: [959, 991, 911, 927, 959, 643, 704, 512, 512, 512], empty: [0, 0, 64, 96, 64, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[9, 6], [9, 7], [9, 8], [9, 9]] }, { t: "o", c: [[0, 2], [1, 2], [0, 3], [1, 3]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "t", c: [[3, 0], [4, 0], [5, 0], [4, 1]] }, { t: "s", c: [[8, 1], [7, 2], [8, 2], [7, 3]] }, { t: "s", c: [[3, 3], [4, 3], [4, 4], [5, 4]] }, { t: "z", c: [[7, 0], [8, 0], [6, 1], [7, 1]] }, { t: "z", c: [[8, 3], [8, 4], [9, 4], [9, 5]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[2, 2], [2, 3], [2, 4], [3, 4]] }, { t: "l", c: [[1, 1], [2, 1], [3, 1], [3, 2]] }, { t: "l", c: [[7, 4], [7, 5], [6, 6], [7, 6]] }], then: ["tspin2"] }, { name: "\u30D9\u30FC\u30AB\u30EA\u30FCTD", en: "Bakery TD / 3rd bag(8-lines PC)", ja: true, rows: [1019, 1021, 1017, 1021, 497, 115, 35, 35], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [6, 1], [6, 2], [6, 3]] }, { t: "i", c: [[5, 4], [5, 5], [5, 6], [5, 7]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "t", c: [[5, 0], [4, 1], [5, 1], [5, 2]] }, { t: "s", c: [[9, 2], [8, 3], [9, 3], [8, 4]] }, { t: "s", c: [[7, 3], [6, 4], [7, 4], [6, 5]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[7, 0], [7, 1], [7, 2], [8, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[4, 3], [5, 3], [4, 4], [4, 5]] }], then: ["tspin3"] }, { name: "Beacon", en: "Beacon / Main Stacking Method", ja: false, rows: [959, 959, 1007, 967, 911, 911, 769, 1], empty: [0, 0, 16, 56, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [1, 0], [2, 0], [3, 0]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "o", c: [[8, 5], [9, 5], [8, 6], [9, 6]] }, { t: "t", c: [[0, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[1, 1], [2, 1], [2, 2], [3, 2]] }, { t: "s", c: [[1, 3], [2, 3], [2, 4], [3, 4]] }, { t: "z", c: [[4, 0], [5, 0], [3, 1], [4, 1]] }, { t: "z", c: [[5, 1], [5, 2], [6, 2], [6, 3]] }, { t: "j", c: [[7, 0], [8, 0], [9, 0], [7, 1]] }, { t: "j", c: [[7, 4], [8, 4], [9, 4], [7, 5]] }, { t: "l", c: [[7, 2], [7, 3], [8, 3], [9, 3]] }, { t: "l", c: [[1, 4], [1, 5], [2, 5], [3, 5]] }], then: ["tspin2"] }, { name: "Black Tea Cannon", en: "Black Tea Cannon", ja: false, rows: [959, 799, 391, 131], empty: [64, 224, 0, 0], book: [{ t: "i", c: [[0, 0], [1, 0], [2, 0], [3, 0]] }, { t: "o", c: [[1, 1], [2, 1], [1, 2], [2, 2]] }, { t: "s", c: [[8, 1], [7, 2], [8, 2], [7, 3]] }, { t: "z", c: [[4, 0], [5, 0], [3, 1], [4, 1]] }, { t: "j", c: [[0, 1], [0, 2], [0, 3], [1, 3]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }], then: ["tspin2"] }, { name: "Blue Dire Mondo", en: "Blue Dire Mondo / Blue Dire Mondo", ja: false, rows: [959, 959, 799, 575, 543, 527, 527, 15], empty: [0, 64, 224, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "o", c: [[1, 5], [2, 5], [1, 6], [2, 6]] }, { t: "t", c: [[2, 0], [3, 0], [4, 0], [3, 1]] }, { t: "s", c: [[5, 0], [4, 1], [5, 1], [4, 2]] }, { t: "s", c: [[3, 2], [2, 3], [3, 3], [2, 4]] }, { t: "z", c: [[1, 0], [1, 1], [2, 1], [2, 2]] }, { t: "z", c: [[4, 3], [5, 3], [3, 4], [4, 4]] }, { t: "j", c: [[7, 0], [8, 0], [9, 0], [7, 1]] }, { t: "j", c: [[0, 5], [0, 6], [0, 7], [1, 7]] }, { t: "l", c: [[1, 2], [1, 3], [0, 4], [1, 4]] }, { t: "l", c: [[3, 5], [3, 6], [2, 7], [3, 7]] }], then: ["tspin2"] }, { name: "Bobspin Triple Opener", en: "Bobspin Triple Opener / Square Variation", ja: false, rows: [1011, 1019, 895, 895, 575, 125, 1, 1, 1, 1], empty: [0, 0, 0, 128, 448, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[0, 6], [0, 7], [0, 8], [0, 9]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[4, 2], [5, 2], [4, 3], [5, 3]] }, { t: "t", c: [[0, 3], [0, 4], [1, 4], [0, 5]] }, { t: "s", c: [[0, 2], [1, 2], [1, 3], [2, 3]] }, { t: "s", c: [[4, 4], [5, 4], [5, 5], [6, 5]] }, { t: "z", c: [[4, 0], [5, 0], [3, 1], [4, 1]] }, { t: "z", c: [[8, 2], [8, 3], [9, 3], [9, 4]] }, { t: "j", c: [[5, 1], [6, 1], [6, 2], [6, 3]] }, { t: "j", c: [[2, 2], [3, 2], [3, 3], [3, 4]] }, { t: "l", c: [[7, 1], [8, 1], [9, 1], [9, 2]] }, { t: "l", c: [[2, 4], [2, 5], [3, 5], [4, 5]] }], then: ["tspin2"] }, { name: "TKI\u7A4D\u307F\u30D1\u30D5\u30A7", en: "C-Spin Perfect Clear / TOJ Core (TKI Signature)", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 243, 96, 96], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "o", c: [[4, 0], [5, 0], [4, 1], [5, 1]] }, { t: "o", c: [[5, 3], [6, 3], [5, 4], [6, 4]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [3, 2]] }, { t: "s", c: [[8, 1], [7, 2], [8, 2], [7, 3]] }, { t: "s", c: [[8, 3], [7, 4], [8, 4], [7, 5]] }, { t: "z", c: [[6, 1], [7, 1], [5, 2], [6, 2]] }, { t: "z", c: [[4, 4], [4, 5], [5, 5], [5, 6]] }, { t: "j", c: [[4, 2], [2, 3], [3, 3], [4, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[6, 5], [6, 6], [5, 7], [6, 7]] }], then: ["tspin3", "tspin2"] }, { name: "TKI\u7A4D\u307F\u30D1\u30D5\u30A7 \u305D\u306E2", en: "C-Spin Perfect Clear / TZJ Core", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 979, 768, 512], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[5, 0], [6, 0], [7, 0], [8, 0]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[6, 1], [7, 1], [6, 2], [7, 2]] }, { t: "o", c: [[6, 4], [7, 4], [6, 5], [7, 5]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [3, 2]] }, { t: "s", c: [[9, 0], [8, 1], [9, 1], [8, 2]] }, { t: "s", c: [[5, 3], [4, 4], [5, 4], [4, 5]] }, { t: "z", c: [[4, 0], [4, 1], [5, 1], [5, 2]] }, { t: "z", c: [[8, 5], [8, 6], [9, 6], [9, 7]] }, { t: "j", c: [[4, 2], [2, 3], [3, 3], [4, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[6, 3], [7, 3], [8, 3], [8, 4]] }], then: ["tspin3", "tspin2"] }, { name: "TKI\u7A4D\u307F", en: "C-Spin / C-Spin Opener", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 1011, 512, 512], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[7, 2], [7, 3], [7, 4], [7, 5]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "o", c: [[8, 3], [9, 3], [8, 4], [9, 4]] }, { t: "t", c: [[3, 2], [2, 3], [3, 3], [4, 3]] }, { t: "s", c: [[5, 0], [4, 1], [5, 1], [4, 2]] }, { t: "s", c: [[5, 3], [4, 4], [5, 4], [4, 5]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[6, 1], [7, 1], [5, 2], [6, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "j", c: [[8, 5], [9, 5], [9, 6], [9, 7]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[6, 3], [6, 4], [5, 5], [6, 5]] }], then: ["tspin3", "tspin2"] }, { name: "CT\u30B9\u30AD\u30E3\u30F3\u7A4D\u307F", en: "CT Scan Stacking / 2nd bag", ja: true, rows: [1019, 1019, 1009, 1017, 1019, 952, 60], empty: [0, 4, 14, 0, 0, 0, 0], book: [{ t: "i", c: [[8, 1], [8, 2], [8, 3], [8, 4]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[4, 5], [5, 5], [4, 6], [5, 6]] }, { t: "t", c: [[6, 2], [5, 3], [6, 3], [7, 3]] }, { t: "s", c: [[3, 3], [4, 3], [4, 4], [5, 4]] }, { t: "s", c: [[6, 4], [7, 4], [7, 5], [8, 5]] }, { t: "z", c: [[3, 0], [3, 1], [4, 1], [4, 2]] }, { t: "z", c: [[6, 0], [6, 1], [7, 1], [7, 2]] }, { t: "j", c: [[4, 0], [5, 0], [5, 1], [5, 2]] }, { t: "j", c: [[0, 2], [0, 3], [0, 4], [1, 4]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }, { t: "l", c: [[3, 4], [3, 5], [2, 6], [3, 6]] }], then: ["tspin2", "tspin3"] }, { name: "Catspin", en: "Catspin", ja: false, rows: [1007, 967, 207, 129], empty: [16, 56, 0, 0], book: [{ t: "i", c: [[0, 0], [1, 0], [2, 0], [3, 0]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "t", c: [[0, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[1, 1], [2, 1], [2, 2], [3, 2]] }, { t: "z", c: [[6, 1], [6, 2], [7, 2], [7, 3]] }, { t: "l", c: [[5, 0], [6, 0], [7, 0], [7, 1]] }], then: ["tspin2"] }, { name: "Claw Machine", en: "Claw Machine / Second Bag", ja: false, rows: [895, 991, 927, 735, 543, 575, 513, 768, 256], empty: [0, 32, 96, 32, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[2, 3], [3, 3], [2, 4], [3, 4]] }, { t: "t", c: [[4, 0], [3, 1], [4, 1], [4, 2]] }, { t: "s", c: [[5, 0], [6, 0], [6, 1], [7, 1]] }, { t: "s", c: [[9, 6], [8, 7], [9, 7], [8, 8]] }, { t: "z", c: [[2, 0], [3, 0], [1, 1], [2, 1]] }, { t: "z", c: [[7, 2], [8, 2], [6, 3], [7, 3]] }, { t: "j", c: [[1, 2], [2, 2], [3, 2], [1, 3]] }, { t: "j", c: [[4, 3], [4, 4], [4, 5], [5, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[1, 4], [1, 5], [2, 5], [3, 5]] }], then: ["tspin2"] }, { name: "Crown TSD", en: "Crown TSD / First Bag", ja: false, rows: [1019, 1009, 889, 8], empty: [4, 14, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[5, 1], [6, 1], [5, 2], [6, 2]] }, { t: "s", c: [[4, 1], [3, 2], [4, 2], [3, 3]] }, { t: "z", c: [[7, 0], [7, 1], [8, 1], [8, 2]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "DC-Spin", en: "DC-Spin / Second Bag", ja: false, rows: [895, 959, 895, 831, 895, 771, 898], empty: [0, 0, 128, 192, 128, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[2, 0], [3, 0], [2, 1], [3, 1]] }, { t: "o", c: [[1, 3], [2, 3], [1, 4], [2, 4]] }, { t: "t", c: [[4, 0], [5, 0], [6, 0], [5, 1]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "s", c: [[4, 3], [5, 3], [5, 4], [6, 4]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[0, 4], [0, 5], [1, 5], [1, 6]] }, { t: "j", c: [[1, 0], [1, 1], [1, 2], [2, 2]] }, { t: "j", c: [[3, 2], [3, 3], [3, 4], [4, 4]] }, { t: "l", c: [[4, 1], [4, 2], [5, 2], [6, 2]] }, { t: "l", c: [[8, 4], [8, 5], [7, 6], [8, 6]] }], then: ["tspin3"] }, { name: "DPC Setups Condensed", en: "DPC Setups Condensed / O piece", ja: false, rows: [1006, 959, 799, 896, 128], empty: [0, 64, 224, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[7, 0], [8, 0], [7, 1], [8, 1]] }, { t: "s", c: [[8, 2], [7, 3], [8, 3], [7, 4]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "j", c: [[3, 0], [3, 1], [3, 2], [4, 2]] }, { t: "l", c: [[0, 1], [0, 2], [1, 2], [2, 2]] }], then: ["tspin2"] }, { name: "DPC Setups Condensed \u305D\u306E2", en: "DPC Setups Condensed / I piece", ja: false, rows: [1018, 1019, 1009, 56, 32], empty: [0, 4, 14, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[6, 2], [7, 2], [8, 2], [9, 2]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "s", c: [[1, 0], [0, 1], [1, 1], [0, 2]] }, { t: "z", c: [[3, 0], [3, 1], [4, 1], [4, 2]] }, { t: "j", c: [[5, 1], [6, 1], [7, 1], [5, 2]] }, { t: "l", c: [[3, 3], [4, 3], [5, 3], [5, 4]] }], then: ["tspin2"] }, { name: "\u958B\u5E55DSTSD", en: "DSTSD Opener / Overview", ja: true, rows: [783, 975, 1007, 527, 543, 527, 783, 15, 7], empty: [16, 48, 16, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[5, 2], [6, 2], [7, 2], [8, 2]] }, { t: "o", c: [[2, 0], [3, 0], [2, 1], [3, 1]] }, { t: "o", c: [[2, 5], [3, 5], [2, 6], [3, 6]] }, { t: "t", c: [[0, 4], [0, 5], [1, 5], [0, 6]] }, { t: "s", c: [[0, 3], [1, 3], [1, 4], [2, 4]] }, { t: "s", c: [[1, 6], [0, 7], [1, 7], [0, 8]] }, { t: "z", c: [[1, 1], [1, 2], [2, 2], [2, 3]] }, { t: "z", c: [[2, 7], [3, 7], [1, 8], [2, 8]] }, { t: "j", c: [[8, 0], [6, 1], [7, 1], [8, 1]] }, { t: "j", c: [[3, 2], [3, 3], [3, 4], [4, 4]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[9, 4], [9, 5], [8, 6], [9, 6]] }], then: ["tspin2"] }, { name: "Desert stacking", en: "Desert stacking / Second Bag", ja: false, rows: [991, 1007, 975, 1007, 911, 921, 768, 768], empty: [0, 16, 48, 16, 0, 0, 0, 0], book: [{ t: "i", c: [[1, 1], [1, 2], [1, 3], [1, 4]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "o", c: [[2, 2], [3, 2], [2, 3], [3, 3]] }, { t: "o", c: [[8, 3], [9, 3], [8, 4], [9, 4]] }, { t: "t", c: [[6, 0], [5, 1], [6, 1], [6, 2]] }, { t: "s", c: [[7, 1], [8, 1], [8, 2], [9, 2]] }, { t: "s", c: [[2, 4], [3, 4], [3, 5], [4, 5]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[7, 4], [7, 5], [8, 5], [8, 6]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[7, 2], [5, 3], [6, 3], [7, 3]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }, { t: "l", c: [[9, 5], [9, 6], [8, 7], [9, 7]] }], then: ["tspin3", "tspin2"] }, { name: "Dodo", en: "Dodo / Main setup", ja: false, rows: [394, 1019, 1009, 24, 16, 16], empty: [0, 4, 14, 0, 0, 0], book: [{ t: "i", c: [[4, 2], [5, 2], [6, 2], [7, 2]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "s", c: [[1, 0], [0, 1], [1, 1], [0, 2]] }, { t: "z", c: [[7, 0], [8, 0], [6, 1], [7, 1]] }, { t: "j", c: [[3, 3], [4, 3], [4, 4], [4, 5]] }, { t: "l", c: [[3, 0], [3, 1], [4, 1], [5, 1]] }], then: ["tspin2"] }, { name: "\u30C9\u30FC\u30CA\u30C4\u7A4D\u307F", en: "Donut Stacking / 3rd bag(PC)", ja: true, rows: [1007, 1015, 999, 1015, 391, 15, 15, 15], empty: [0, 8, 24, 8, 0, 0, 0, 0], book: [{ t: "i", c: [[8, 0], [8, 1], [8, 2], [8, 3]] }, { t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "t", c: [[7, 0], [6, 1], [7, 1], [7, 2]] }, { t: "s", c: [[0, 2], [1, 2], [1, 3], [2, 3]] }, { t: "s", c: [[6, 3], [7, 3], [7, 4], [8, 4]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[5, 2], [6, 2], [4, 3], [5, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "j", c: [[1, 4], [2, 4], [2, 5], [2, 6]] }, { t: "l", c: [[2, 0], [3, 0], [2, 1], [2, 2]] }, { t: "l", c: [[3, 5], [3, 6], [2, 7], [3, 7]] }], then: ["tspin3"] }, { name: "Dot Cannon", en: "Dot Cannon / Second Bag", ja: false, rows: [991, 1007, 975, 1007, 911, 927, 3], empty: [0, 16, 48, 16, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[8, 4], [9, 4], [8, 5], [9, 5]] }, { t: "t", c: [[8, 0], [7, 1], [8, 1], [8, 2]] }, { t: "s", c: [[2, 2], [1, 3], [2, 3], [1, 4]] }, { t: "s", c: [[2, 4], [1, 5], [2, 5], [1, 6]] }, { t: "z", c: [[6, 0], [7, 0], [5, 1], [6, 1]] }, { t: "z", c: [[6, 2], [7, 2], [5, 3], [6, 3]] }, { t: "j", c: [[0, 0], [0, 1], [0, 2], [1, 2]] }, { t: "j", c: [[3, 3], [3, 4], [3, 5], [4, 5]] }, { t: "l", c: [[3, 0], [4, 0], [3, 1], [3, 2]] }, { t: "l", c: [[7, 3], [8, 3], [7, 4], [7, 5]] }], then: ["tspin3", "tspin2"] }, { name: "Dot Cannon \u305D\u306E2", en: "Dot Cannon / Displaced LOS", ja: false, rows: [1019, 1021, 1017, 1021, 1009, 1011, 384], empty: [0, 2, 6, 2, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [6, 1], [6, 2], [6, 3]] }, { t: "i", c: [[7, 3], [7, 4], [7, 5], [7, 6]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[5, 4], [6, 4], [5, 5], [6, 5]] }, { t: "t", c: [[5, 0], [4, 1], [5, 1], [5, 2]] }, { t: "s", c: [[9, 2], [8, 3], [9, 3], [8, 4]] }, { t: "s", c: [[9, 4], [8, 5], [9, 5], [8, 6]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[7, 0], [7, 1], [7, 2], [8, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[4, 3], [5, 3], [4, 4], [4, 5]] }], then: ["tspin3", "tspin2"] }, { name: "Double Iso Cannon", en: "Double Iso Cannon", ja: false, rows: [1019, 1019, 1009, 1017, 771, 513, 527, 527, 7], empty: [0, 4, 14, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 4], [9, 5], [9, 6], [9, 7]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[0, 7], [1, 7], [0, 8], [1, 8]] }, { t: "t", c: [[9, 1], [8, 2], [9, 2], [9, 3]] }, { t: "s", c: [[4, 0], [5, 0], [5, 1], [6, 1]] }, { t: "s", c: [[3, 6], [2, 7], [3, 7], [2, 8]] }, { t: "z", c: [[3, 0], [3, 1], [4, 1], [4, 2]] }, { t: "z", c: [[7, 1], [8, 1], [6, 2], [7, 2]] }, { t: "j", c: [[0, 2], [0, 3], [0, 4], [1, 4]] }, { t: "j", c: [[5, 2], [3, 3], [4, 3], [5, 3]] }, { t: "l", c: [[6, 3], [7, 3], [8, 3], [8, 4]] }, { t: "l", c: [[0, 5], [0, 6], [1, 6], [2, 6]] }], then: ["tspin2", "tspin2"] }, { name: "DT\u78322\u53F7", en: "Double Triple Cannon 2 / Double Triple Cannon 2 Opener", ja: true, rows: [1015, 1011, 1015, 995, 1014, 880, 632, 512], empty: [8, 12, 8, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[7, 1], [7, 2], [7, 3], [7, 4]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "o", c: [[8, 3], [9, 3], [8, 4], [9, 4]] }, { t: "t", c: [[1, 1], [0, 2], [1, 2], [2, 2]] }, { t: "s", c: [[4, 0], [5, 0], [5, 1], [6, 1]] }, { t: "s", c: [[0, 3], [1, 3], [1, 4], [2, 4]] }, { t: "z", c: [[5, 3], [6, 3], [4, 4], [5, 4]] }, { t: "z", c: [[4, 5], [5, 5], [3, 6], [4, 6]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[8, 5], [9, 5], [9, 6], [9, 7]] }, { t: "l", c: [[4, 1], [4, 2], [5, 2], [6, 2]] }, { t: "l", c: [[6, 4], [6, 5], [5, 6], [6, 6]] }], then: ["tspin3"] }, { name: "\u958B\u5E55DT\u7832", en: "Double Triple Cannon Opener / TZ Base Opener", ja: true, rows: [1019, 1019, 1009, 1017, 1019, 760, 60], empty: [0, 4, 14, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[2, 6], [3, 6], [4, 6], [5, 6]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[3, 4], [4, 4], [3, 5], [4, 5]] }, { t: "t", c: [[4, 0], [5, 0], [6, 0], [5, 1]] }, { t: "s", c: [[7, 0], [6, 1], [7, 1], [6, 2]] }, { t: "s", c: [[6, 3], [5, 4], [6, 4], [5, 5]] }, { t: "z", c: [[3, 0], [3, 1], [4, 1], [4, 2]] }, { t: "z", c: [[8, 3], [8, 4], [9, 4], [9, 5]] }, { t: "j", c: [[0, 2], [0, 3], [0, 4], [1, 4]] }, { t: "j", c: [[5, 2], [3, 3], [4, 3], [5, 3]] }, { t: "l", c: [[8, 0], [8, 1], [7, 2], [8, 2]] }, { t: "l", c: [[7, 3], [7, 4], [6, 5], [7, 5]] }], then: ["tspin2", "tspin3"] }, { name: "DT\u7832", en: "Double Triple Cannon Setups / Empty Field Setups", ja: true, rows: [1019, 1019, 1009, 1017, 1019, 920, 284, 16], empty: [0, 4, 14, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[5, 1], [5, 2], [5, 3], [5, 4]] }, { t: "i", c: [[4, 4], [4, 5], [4, 6], [4, 7]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "t", c: [[6, 0], [7, 0], [8, 0], [7, 1]] }, { t: "s", c: [[9, 0], [8, 1], [9, 1], [8, 2]] }, { t: "s", c: [[9, 2], [8, 3], [9, 3], [8, 4]] }, { t: "s", c: [[9, 4], [8, 5], [9, 5], [8, 6]] }, { t: "z", c: [[6, 1], [6, 2], [7, 2], [7, 3]] }, { t: "z", c: [[6, 3], [6, 4], [7, 4], [7, 5]] }, { t: "j", c: [[3, 0], [4, 0], [5, 0], [3, 1]] }, { t: "j", c: [[0, 2], [0, 3], [0, 4], [1, 4]] }, { t: "l", c: [[4, 1], [4, 2], [3, 3], [4, 3]] }, { t: "l", c: [[3, 4], [3, 5], [2, 6], [3, 6]] }], then: ["tspin2", "tspin3"] }, { name: "DT\u7832 \u305D\u306E2", en: "Double Triple Cannon Setups / Similar DT Attack", ja: true, rows: [1018, 1019, 1009, 1016, 1016, 1016, 76], empty: [0, 4, 14, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[5, 3], [6, 3], [7, 3], [8, 3]] }, { t: "o", c: [[3, 0], [4, 0], [3, 1], [4, 1]] }, { t: "o", c: [[8, 4], [9, 4], [8, 5], [9, 5]] }, { t: "t", c: [[4, 2], [3, 3], [4, 3], [4, 4]] }, { t: "s", c: [[1, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[7, 4], [6, 5], [7, 5], [6, 6]] }, { t: "z", c: [[6, 1], [7, 1], [5, 2], [6, 2]] }, { t: "z", c: [[5, 4], [6, 4], [4, 5], [5, 5]] }, { t: "j", c: [[5, 0], [6, 0], [7, 0], [5, 1]] }, { t: "l", c: [[8, 0], [8, 1], [7, 2], [8, 2]] }, { t: "l", c: [[3, 4], [3, 5], [2, 6], [3, 6]] }], then: ["tspin2"] }, { name: "Dragon Special", en: "Dragon Special / First bag", ja: false, rows: [550, 1007, 967, 524, 8], empty: [0, 16, 56, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[0, 1], [1, 1], [0, 2], [1, 2]] }, { t: "s", c: [[1, 0], [2, 0], [2, 1], [3, 1]] }, { t: "z", c: [[2, 2], [2, 3], [3, 3], [3, 4]] }, { t: "j", c: [[8, 1], [6, 2], [7, 2], [8, 2]] }, { t: "l", c: [[5, 0], [5, 1], [6, 1], [7, 1]] }], then: ["tspin2"] }, { name: "\u30A4\u30FC\u30B0\u30EBSP", en: "Eagle SP / 1st bag", ja: true, rows: [820, 1015, 995, 518], empty: [0, 8, 28, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[4, 0], [5, 0], [4, 1], [5, 1]] }, { t: "s", c: [[0, 2], [1, 2], [1, 3], [2, 3]] }, { t: "z", c: [[6, 1], [7, 1], [5, 2], [6, 2]] }, { t: "j", c: [[2, 0], [0, 1], [1, 1], [2, 1]] }, { t: "l", c: [[8, 0], [8, 1], [7, 2], [8, 2]] }], then: ["tspin2"] }, { name: "Extra DPC Setups", en: "Extra DPC Setups / Description", ja: false, rows: [633, 1017, 1021, 1, 3, 3], empty: [2, 6, 2, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "s", c: [[6, 0], [5, 1], [6, 1], [5, 2]] }, { t: "z", c: [[7, 1], [8, 1], [6, 2], [7, 2]] }, { t: "j", c: [[3, 0], [4, 0], [5, 0], [3, 1]] }, { t: "j", c: [[4, 1], [2, 2], [3, 2], [4, 2]] }, { t: "l", c: [[9, 0], [9, 1], [8, 2], [9, 2]] }], then: ["tspin2"] }, { name: "ET\u7832", en: "Extra T-Spin Cannon / Build Order", ja: true, rows: [911, 1007, 1007, 967, 783, 903, 519, 519], empty: [0, 0, 16, 56, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[9, 4], [9, 5], [9, 6], [9, 7]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "t", c: [[0, 3], [0, 4], [1, 4], [0, 5]] }, { t: "s", c: [[8, 1], [7, 2], [8, 2], [7, 3]] }, { t: "s", c: [[1, 3], [2, 3], [2, 4], [3, 4]] }, { t: "z", c: [[7, 0], [8, 0], [6, 1], [7, 1]] }, { t: "z", c: [[5, 1], [5, 2], [6, 2], [6, 3]] }, { t: "j", c: [[0, 0], [0, 1], [0, 2], [1, 2]] }, { t: "j", c: [[1, 5], [2, 5], [2, 6], [2, 7]] }, { t: "l", c: [[3, 0], [3, 1], [2, 2], [3, 2]] }, { t: "l", c: [[8, 3], [8, 4], [7, 5], [8, 5]] }], then: ["tspin2"] }, { name: "F-Spin 1", en: "F-Spin / Variant 1", ja: false, rows: [959, 959, 831, 959, 775, 975, 776, 512], empty: [0, 64, 192, 64, 0, 0, 0, 0], book: [{ t: "i", c: [[3, 0], [3, 1], [3, 2], [3, 3]] }, { t: "i", c: [[9, 4], [9, 5], [9, 6], [9, 7]] }, { t: "o", c: [[4, 0], [5, 0], [4, 1], [5, 1]] }, { t: "o", c: [[4, 2], [5, 2], [4, 3], [5, 3]] }, { t: "t", c: [[7, 3], [8, 3], [9, 3], [8, 4]] }, { t: "s", c: [[7, 1], [8, 1], [8, 2], [9, 2]] }, { t: "s", c: [[2, 2], [1, 3], [2, 3], [1, 4]] }, { t: "z", c: [[1, 1], [2, 1], [0, 2], [1, 2]] }, { t: "z", c: [[2, 4], [2, 5], [3, 5], [3, 6]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }, { t: "l", c: [[6, 5], [7, 5], [8, 5], [8, 6]] }], then: ["tspin3"] }, { name: "F-Spin \u305D\u306E2", en: "F-Spin / TSD into DT Cannon", ja: false, rows: [959, 959, 779, 959, 799, 899, 896, 896, 256, 256], empty: [0, 0, 0, 64, 224, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[3, 0], [3, 1], [3, 2], [3, 3]] }, { t: "i", c: [[9, 4], [9, 5], [9, 6], [9, 7]] }, { t: "o", c: [[4, 0], [5, 0], [4, 1], [5, 1]] }, { t: "o", c: [[7, 5], [8, 5], [7, 6], [8, 6]] }, { t: "t", c: [[7, 3], [8, 3], [9, 3], [8, 4]] }, { t: "s", c: [[7, 1], [8, 1], [8, 2], [9, 2]] }, { t: "s", c: [[2, 3], [1, 4], [2, 4], [1, 5]] }, { t: "z", c: [[1, 1], [2, 1], [0, 2], [1, 2]] }, { t: "z", c: [[4, 3], [5, 3], [3, 4], [4, 4]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[7, 7], [8, 7], [8, 8], [8, 9]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }, { t: "l", c: [[0, 3], [1, 3], [0, 4], [0, 5]] }], then: ["tspin2"] }, { name: "Fast DT", en: "Fast DT / First Bag", ja: false, rows: [991, 911, 922, 256, 256], empty: [32, 112, 0, 0, 0], book: [{ t: "i", c: [[1, 0], [2, 0], [3, 0], [4, 0]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "s", c: [[2, 1], [3, 1], [3, 2], [4, 2]] }, { t: "z", c: [[0, 0], [0, 1], [1, 1], [1, 2]] }, { t: "j", c: [[6, 0], [7, 0], [7, 1], [7, 2]] }, { t: "l", c: [[8, 2], [9, 2], [8, 3], [8, 4]] }], then: ["tspin2"] }, { name: "FinT Cannon", en: "FinT Cannon / Setup", ja: false, rows: [991, 975, 963, 963, 1019, 899, 775], empty: [32, 48, 32, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[3, 4], [4, 4], [5, 4], [6, 4]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[8, 5], [9, 5], [8, 6], [9, 6]] }, { t: "t", c: [[2, 0], [3, 0], [4, 0], [3, 1]] }, { t: "s", c: [[0, 0], [1, 0], [1, 1], [2, 1]] }, { t: "z", c: [[0, 1], [0, 2], [1, 2], [1, 3]] }, { t: "z", c: [[0, 3], [0, 4], [1, 4], [1, 5]] }, { t: "j", c: [[6, 1], [6, 2], [6, 3], [7, 3]] }, { t: "j", c: [[7, 4], [8, 4], [9, 4], [7, 5]] }, { t: "l", c: [[9, 1], [9, 2], [8, 3], [9, 3]] }, { t: "l", c: [[0, 5], [0, 6], [1, 6], [2, 6]] }], then: ["tspin2"] }, { name: "FinT Cannon \u305D\u306E2", en: "FinT Cannon / C-Spin to Perfect Clear", ja: false, rows: [991, 975, 963, 963, 1019, 899, 391], empty: [32, 48, 32, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[3, 4], [4, 4], [5, 4], [6, 4]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[8, 4], [9, 4], [8, 5], [9, 5]] }, { t: "t", c: [[2, 0], [3, 0], [4, 0], [3, 1]] }, { t: "s", c: [[0, 0], [1, 0], [1, 1], [2, 1]] }, { t: "z", c: [[0, 1], [0, 2], [1, 2], [1, 3]] }, { t: "z", c: [[0, 3], [0, 4], [1, 4], [1, 5]] }, { t: "j", c: [[6, 1], [6, 2], [6, 3], [7, 3]] }, { t: "j", c: [[7, 4], [7, 5], [7, 6], [8, 6]] }, { t: "l", c: [[9, 1], [9, 2], [8, 3], [9, 3]] }, { t: "l", c: [[0, 5], [0, 6], [1, 6], [2, 6]] }], then: ["tspin2"] }, { name: "FinT Cannon \u305D\u306E3", en: "FinT Cannon / Early S", ja: false, rows: [991, 975, 987, 1011, 1019, 899, 775], empty: [0, 0, 4, 12, 4, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[3, 4], [4, 4], [5, 4], [6, 4]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[8, 5], [9, 5], [8, 6], [9, 6]] }, { t: "t", c: [[2, 0], [3, 0], [4, 0], [3, 1]] }, { t: "s", c: [[0, 0], [1, 0], [1, 1], [2, 1]] }, { t: "s", c: [[3, 2], [4, 2], [4, 3], [5, 3]] }, { t: "z", c: [[0, 1], [0, 2], [1, 2], [1, 3]] }, { t: "z", c: [[0, 3], [0, 4], [1, 4], [1, 5]] }, { t: "j", c: [[6, 1], [6, 2], [6, 3], [7, 3]] }, { t: "j", c: [[7, 4], [8, 4], [9, 4], [7, 5]] }, { t: "l", c: [[9, 1], [9, 2], [8, 3], [9, 3]] }, { t: "l", c: [[0, 5], [0, 6], [1, 6], [2, 6]] }], then: ["tspin2", "tspin3"] }, { name: "FinT Cannon \u305D\u306E4", en: "FinT Cannon / Other Setups", ja: false, rows: [991, 991, 987, 1019, 1009, 899, 896, 768], empty: [0, 0, 0, 4, 14, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 4], [9, 5], [9, 6], [9, 7]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[4, 3], [5, 3], [4, 4], [5, 4]] }, { t: "t", c: [[2, 0], [3, 0], [4, 0], [3, 1]] }, { t: "s", c: [[0, 0], [1, 0], [1, 1], [2, 1]] }, { t: "s", c: [[4, 1], [3, 2], [4, 2], [3, 3]] }, { t: "z", c: [[0, 1], [0, 2], [1, 2], [1, 3]] }, { t: "z", c: [[7, 5], [7, 6], [8, 6], [8, 7]] }, { t: "j", c: [[6, 1], [6, 2], [6, 3], [7, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[9, 1], [9, 2], [8, 3], [9, 3]] }, { t: "l", c: [[6, 4], [7, 4], [8, 4], [8, 5]] }], then: ["tspin2"] }, { name: "Flamingo", en: "Flamingo / Main Setups", ja: false, rows: [547, 1019, 1009, 515, 2], empty: [0, 4, 14, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "s", c: [[3, 1], [4, 1], [4, 2], [5, 2]] }, { t: "z", c: [[0, 2], [0, 3], [1, 3], [1, 4]] }, { t: "j", c: [[8, 1], [6, 2], [7, 2], [8, 2]] }, { t: "l", c: [[5, 0], [5, 1], [6, 1], [7, 1]] }], then: ["tspin2"] }, { name: "Flamingo \u305D\u306E2", en: "Flamingo / Cornerstone", ja: false, rows: [771, 1019, 1009, 259, 2], empty: [0, 4, 14, 0, 0], book: [{ t: "i", c: [[5, 1], [6, 1], [7, 1], [8, 1]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "s", c: [[3, 1], [4, 1], [4, 2], [5, 2]] }, { t: "z", c: [[0, 2], [0, 3], [1, 3], [1, 4]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "l", c: [[6, 2], [7, 2], [8, 2], [8, 3]] }], then: ["tspin2"] }, { name: "Flamingo \u305D\u306E3", en: "Flamingo / Jagged Prop", ja: false, rows: [195, 1019, 1009, 67, 2], empty: [0, 4, 14, 0, 0], book: [{ t: "i", c: [[3, 1], [4, 1], [5, 1], [6, 1]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "s", c: [[6, 0], [7, 0], [7, 1], [8, 1]] }, { t: "z", c: [[0, 2], [0, 3], [1, 3], [1, 4]] }, { t: "j", c: [[9, 1], [7, 2], [8, 2], [9, 2]] }, { t: "l", c: [[4, 2], [5, 2], [6, 2], [6, 3]] }], then: ["tspin2"] }, { name: "Flamingo \u305D\u306E4", en: "Flamingo / Space Flamingo", ja: false, rows: [99, 1019, 1009, 259, 2], empty: [0, 4, 14, 0, 0], book: [{ t: "i", c: [[4, 2], [5, 2], [6, 2], [7, 2]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "z", c: [[0, 2], [0, 3], [1, 3], [1, 4]] }, { t: "j", c: [[5, 0], [3, 1], [4, 1], [5, 1]] }, { t: "l", c: [[6, 0], [6, 1], [7, 1], [8, 1]] }], then: ["tspin2"] }, { name: "Flamingo \u305D\u306E5", en: "Flamingo / Flamingo DT", ja: false, rows: [71, 1015, 995, 7, 4], empty: [0, 8, 28, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "s", c: [[4, 1], [5, 1], [5, 2], [6, 2]] }, { t: "z", c: [[1, 2], [1, 3], [2, 3], [2, 4]] }, { t: "j", c: [[9, 1], [7, 2], [8, 2], [9, 2]] }, { t: "l", c: [[6, 0], [6, 1], [7, 1], [8, 1]] }], then: ["tspin2"] }, { name: "Furry Cannon", en: "Furry Cannon / Second Bag(JSS\u2192TSD)", ja: false, rows: [911, 975, 911, 991, 911, 543, 785], empty: [0, 0, 0, 32, 112, 0, 0], book: [{ t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "i", c: [[1, 3], [2, 3], [3, 3], [4, 3]] }, { t: "o", c: [[1, 1], [2, 1], [1, 2], [2, 2]] }, { t: "o", c: [[1, 4], [2, 4], [1, 5], [2, 5]] }, { t: "t", c: [[9, 0], [8, 1], [9, 1], [9, 2]] }, { t: "s", c: [[7, 2], [8, 2], [8, 3], [9, 3]] }, { t: "s", c: [[6, 3], [7, 3], [7, 4], [8, 4]] }, { t: "z", c: [[7, 0], [8, 0], [6, 1], [7, 1]] }, { t: "z", c: [[3, 4], [3, 5], [4, 5], [4, 6]] }, { t: "j", c: [[2, 0], [3, 0], [3, 1], [3, 2]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[9, 4], [9, 5], [8, 6], [9, 6]] }], then: ["tspin2"] }, { name: "\u30AC\u30E0\u30B7\u30ED\u7A4D\u307F", en: "Gamushiro Stacking / Third Bag and later (Other continuations)", ja: true, rows: [1015, 1019, 1011, 1019, 962, 902, 896, 384, 128, 128], empty: [0, 4, 12, 4, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[7, 0], [7, 1], [7, 2], [7, 3]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[7, 5], [8, 5], [7, 6], [8, 6]] }, { t: "t", c: [[6, 0], [5, 1], [6, 1], [6, 2]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[5, 3], [6, 3], [6, 4], [7, 4]] }, { t: "z", c: [[4, 0], [5, 0], [3, 1], [4, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[1, 3], [1, 4], [1, 5], [2, 5]] }, { t: "l", c: [[8, 2], [9, 2], [8, 3], [8, 4]] }, { t: "l", c: [[7, 7], [8, 7], [7, 8], [7, 9]] }], then: ["tspin3"] }, { name: "Glitter Brooch", en: "Glitter Brooch / First Bag", ja: false, rows: [1007, 967, 865, 800], empty: [16, 56, 0, 0], book: [{ t: "i", c: [[5, 0], [6, 0], [7, 0], [8, 0]] }, { t: "o", c: [[8, 2], [9, 2], [8, 3], [9, 3]] }, { t: "s", c: [[6, 1], [5, 2], [6, 2], [5, 3]] }, { t: "z", c: [[2, 0], [3, 0], [1, 1], [2, 1]] }, { t: "j", c: [[9, 0], [7, 1], [8, 1], [9, 1]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "\u30B4\u30C3\u30C9\u30B9\u30D4\u30F3", en: "Godspin / Center Godspin", ja: true, rows: [959, 831, 991, 927, 798, 780, 828, 768, 256, 384, 128], empty: [0, 0, 32, 96, 32, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[1, 0], [2, 0], [3, 0], [4, 0]] }, { t: "i", c: [[2, 3], [2, 4], [2, 5], [2, 6]] }, { t: "o", c: [[2, 1], [3, 1], [2, 2], [3, 2]] }, { t: "o", c: [[3, 3], [4, 3], [3, 4], [4, 4]] }, { t: "t", c: [[7, 0], [8, 0], [9, 0], [8, 1]] }, { t: "t", c: [[6, 2], [7, 2], [8, 2], [7, 3]] }, { t: "s", c: [[5, 0], [4, 1], [5, 1], [4, 2]] }, { t: "s", c: [[8, 8], [7, 9], [8, 9], [7, 10]] }, { t: "z", c: [[0, 0], [0, 1], [1, 1], [1, 2]] }, { t: "z", c: [[0, 2], [0, 3], [1, 3], [1, 4]] }, { t: "j", c: [[8, 4], [9, 4], [9, 5], [9, 6]] }, { t: "j", c: [[8, 5], [8, 6], [8, 7], [9, 7]] }, { t: "l", c: [[9, 1], [9, 2], [8, 3], [9, 3]] }, { t: "l", c: [[3, 5], [3, 6], [4, 6], [5, 6]] }], then: ["tspin2", "tspin2"] }, { name: "\u30B4\u30C3\u30C9\u30B9\u30D4\u30F3 \u305D\u306E2", en: "Godspin / New Godspin", ja: true, rows: [1007, 975, 1015, 999, 967, 963, 1010, 384], empty: [0, 0, 8, 24, 8, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "o", c: [[2, 0], [3, 0], [2, 1], [3, 1]] }, { t: "o", c: [[1, 3], [2, 3], [1, 4], [2, 4]] }, { t: "t", c: [[5, 0], [6, 0], [7, 0], [6, 1]] }, { t: "t", c: [[4, 2], [5, 2], [6, 2], [5, 3]] }, { t: "s", c: [[7, 2], [6, 3], [7, 3], [6, 4]] }, { t: "s", c: [[9, 5], [8, 6], [9, 6], [8, 7]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[0, 4], [0, 5], [1, 5], [1, 6]] }, { t: "j", c: [[1, 0], [1, 1], [1, 2], [2, 2]] }, { t: "j", c: [[6, 5], [4, 6], [5, 6], [6, 6]] }, { t: "l", c: [[8, 2], [8, 3], [7, 4], [8, 4]] }, { t: "l", c: [[7, 5], [8, 5], [7, 6], [7, 7]] }], then: ["tspin2", "tspin2"] }, { name: "Greenwich Cannon", en: "Greenwich Cannon / First Bag", ja: false, rows: [999, 959, 799, 896, 512], empty: [0, 64, 224, 0, 0], book: [{ t: "i", c: [[1, 2], [2, 2], [3, 2], [4, 2]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "t", c: [[0, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[1, 0], [2, 0], [2, 1], [3, 1]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "j", c: [[7, 0], [8, 0], [9, 0], [7, 1]] }, { t: "l", c: [[7, 3], [8, 3], [9, 3], [9, 4]] }], then: ["tspin2"] }, { name: "Greenwich Cannon \u305D\u306E2", en: "Greenwich Cannon / Second Bag and later", ja: false, rows: [999, 959, 799, 899, 903, 903, 896, 960], empty: [0, 64, 224, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[1, 2], [2, 2], [3, 2], [4, 2]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "o", c: [[8, 6], [9, 6], [8, 7], [9, 7]] }, { t: "t", c: [[0, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[1, 0], [2, 0], [2, 1], [3, 1]] }, { t: "s", c: [[7, 4], [8, 4], [8, 5], [9, 5]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[1, 3], [1, 4], [2, 4], [2, 5]] }, { t: "j", c: [[7, 0], [8, 0], [9, 0], [7, 1]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[7, 3], [8, 3], [9, 3], [9, 4]] }, { t: "l", c: [[7, 5], [7, 6], [6, 7], [7, 7]] }], then: ["tspin2"] }, { name: "H Cannon", en: "H Cannon / Setup", ja: false, rows: [1017, 1017, 1007, 967, 973, 961, 897, 896, 512], empty: [0, 0, 16, 56, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "i", c: [[9, 5], [9, 6], [9, 7], [9, 8]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[7, 3], [8, 3], [7, 4], [8, 4]] }, { t: "t", c: [[5, 0], [6, 0], [7, 0], [6, 1]] }, { t: "s", c: [[7, 1], [6, 2], [7, 2], [6, 3]] }, { t: "s", c: [[1, 3], [2, 3], [2, 4], [3, 4]] }, { t: "z", c: [[4, 0], [4, 1], [5, 1], [5, 2]] }, { t: "z", c: [[6, 4], [6, 5], [7, 5], [7, 6]] }, { t: "j", c: [[0, 0], [0, 1], [0, 2], [1, 2]] }, { t: "j", c: [[8, 2], [9, 2], [9, 3], [9, 4]] }, { t: "l", c: [[3, 0], [3, 1], [2, 2], [3, 2]] }, { t: "l", c: [[8, 5], [8, 6], [7, 7], [8, 7]] }], then: ["tspin2"] }, { name: "H Cannon \u305D\u306E2", en: "H Cannon / Variant", ja: false, rows: [1017, 1017, 959, 799, 909, 897, 897, 896, 640, 512], empty: [0, 0, 64, 224, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[4, 0], [5, 0], [4, 1], [5, 1]] }, { t: "o", c: [[7, 4], [8, 4], [7, 5], [8, 5]] }, { t: "t", c: [[7, 0], [8, 0], [9, 0], [8, 1]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "s", c: [[1, 3], [2, 3], [2, 4], [3, 4]] }, { t: "z", c: [[6, 0], [6, 1], [7, 1], [7, 2]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[0, 0], [0, 1], [0, 2], [1, 2]] }, { t: "j", c: [[8, 7], [9, 7], [9, 8], [9, 9]] }, { t: "l", c: [[3, 0], [3, 1], [2, 2], [3, 2]] }, { t: "l", c: [[7, 6], [8, 6], [7, 7], [7, 8]] }], then: ["tspin2"] }, { name: "Hajin Stacking", en: "Hajin Stacking", ja: false, rows: [799, 1007, 975, 1007, 15, 31, 31, 31], empty: [0, 16, 48, 16, 0, 0, 0, 0], book: [{ t: "i", c: [[1, 0], [2, 0], [3, 0], [4, 0]] }, { t: "i", c: [[5, 3], [6, 3], [7, 3], [8, 3]] }, { t: "o", c: [[0, 2], [1, 2], [0, 3], [1, 3]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "t", c: [[9, 1], [8, 2], [9, 2], [9, 3]] }, { t: "s", c: [[3, 1], [2, 2], [3, 2], [2, 3]] }, { t: "s", c: [[5, 1], [6, 1], [6, 2], [7, 2]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[3, 5], [4, 5], [2, 6], [3, 6]] }, { t: "j", c: [[3, 3], [1, 4], [2, 4], [3, 4]] }, { t: "j", c: [[4, 6], [2, 7], [3, 7], [4, 7]] }, { t: "l", c: [[0, 0], [0, 1], [1, 1], [2, 1]] }, { t: "l", c: [[0, 4], [0, 5], [1, 5], [2, 5]] }], then: ["tspin3"] }, { name: "Hajin Stacking \u305D\u306E2", en: "Hajin Stacking / 2nd Bag Compromise TSD", ja: false, rows: [799, 911, 975, 1007, 783, 31, 31, 31], empty: [0, 16, 48, 16, 0, 0, 0, 0], book: [{ t: "i", c: [[1, 0], [2, 0], [3, 0], [4, 0]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[0, 2], [1, 2], [0, 3], [1, 3]] }, { t: "o", c: [[2, 5], [3, 5], [2, 6], [3, 6]] }, { t: "t", c: [[9, 1], [8, 2], [9, 2], [9, 3]] }, { t: "s", c: [[3, 1], [2, 2], [3, 2], [2, 3]] }, { t: "s", c: [[7, 3], [8, 3], [8, 4], [9, 4]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[6, 2], [7, 2], [5, 3], [6, 3]] }, { t: "j", c: [[3, 3], [1, 4], [2, 4], [3, 4]] }, { t: "j", c: [[1, 5], [1, 6], [1, 7], [2, 7]] }, { t: "l", c: [[0, 0], [0, 1], [1, 1], [2, 1]] }, { t: "l", c: [[4, 5], [4, 6], [3, 7], [4, 7]] }], then: ["tspin2"] }, { name: "Imperial Cross Setups", en: "Imperial Cross Setups / Opening", ja: false, rows: [1019, 1009, 1019, 3, 7, 6], empty: [0, 14, 4, 0, 0, 0], book: [{ t: "i", c: [[3, 2], [4, 2], [5, 2], [6, 2]] }, { t: "o", c: [[1, 4], [2, 4], [1, 5], [2, 5]] }, { t: "t", c: [[5, 0], [6, 0], [7, 0], [6, 1]] }, { t: "s", c: [[3, 0], [4, 0], [4, 1], [5, 1]] }, { t: "s", c: [[1, 2], [0, 3], [1, 3], [0, 4]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "j", c: [[9, 1], [7, 2], [8, 2], [9, 2]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "Intspin", en: "Intspin / First Bag", ja: false, rows: [991, 975, 451, 386, 224], empty: [32, 48, 32, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "o", c: [[6, 1], [7, 1], [6, 2], [7, 2]] }, { t: "t", c: [[2, 0], [3, 0], [4, 0], [3, 1]] }, { t: "s", c: [[0, 0], [1, 0], [1, 1], [2, 1]] }, { t: "z", c: [[0, 1], [0, 2], [1, 2], [1, 3]] }, { t: "j", c: [[7, 3], [5, 4], [6, 4], [7, 4]] }, { t: "l", c: [[8, 1], [9, 1], [8, 2], [8, 3]] }], then: ["tspin2"] }, { name: "Iwamispin", en: "Iwamispin / First Bag", ja: false, rows: [1007, 967, 103, 35], empty: [16, 56, 0, 0], book: [{ t: "i", c: [[0, 0], [1, 0], [2, 0], [3, 0]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "s", c: [[6, 1], [5, 2], [6, 2], [5, 3]] }, { t: "z", c: [[1, 2], [2, 2], [0, 3], [1, 3]] }, { t: "j", c: [[0, 1], [1, 1], [2, 1], [0, 2]] }, { t: "l", c: [[5, 0], [6, 0], [7, 0], [7, 1]] }], then: ["tspin2"] }, { name: "Iwossoleo", en: "Iwossoleo / Second bag", ja: false, rows: [991, 991, 911, 975, 991, 449, 480, 192], empty: [0, 32, 112, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "o", c: [[3, 0], [4, 0], [3, 1], [4, 1]] }, { t: "o", c: [[1, 3], [2, 3], [1, 4], [2, 4]] }, { t: "t", c: [[6, 3], [7, 3], [8, 3], [7, 4]] }, { t: "s", c: [[0, 1], [1, 1], [1, 2], [2, 2]] }, { t: "s", c: [[5, 6], [6, 6], [6, 7], [7, 7]] }, { t: "z", c: [[6, 0], [6, 1], [7, 1], [7, 2]] }, { t: "z", c: [[6, 4], [6, 5], [7, 5], [7, 6]] }, { t: "j", c: [[7, 0], [8, 0], [8, 1], [8, 2]] }, { t: "j", c: [[3, 2], [3, 3], [3, 4], [4, 4]] }, { t: "l", c: [[0, 0], [1, 0], [2, 0], [2, 1]] }, { t: "l", c: [[8, 4], [9, 4], [8, 5], [8, 6]] }], then: ["tspin2", "tspin3"] }, { name: "KSD", en: "KSD / Similar Openers", ja: false, rows: [1019, 1011, 987, 975, 991, 835, 102, 4], empty: [0, 0, 32, 48, 32, 0, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[8, 4], [9, 4], [8, 5], [9, 5]] }, { t: "t", c: [[6, 1], [6, 2], [7, 2], [6, 3]] }, { t: "s", c: [[7, 1], [8, 1], [8, 2], [9, 2]] }, { t: "s", c: [[2, 3], [3, 3], [3, 4], [4, 4]] }, { t: "z", c: [[4, 1], [5, 1], [3, 2], [4, 2]] }, { t: "z", c: [[1, 5], [1, 6], [2, 6], [2, 7]] }, { t: "j", c: [[1, 2], [1, 3], [1, 4], [2, 4]] }, { t: "j", c: [[7, 3], [8, 3], [9, 3], [7, 4]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }, { t: "l", c: [[6, 4], [6, 5], [5, 6], [6, 6]] }], then: ["tspin2", "tspin3"] }, { name: "\u958B\u5E55TSD", en: "King Crimson / Continuation from TKI 3", ja: true, rows: [1019, 1009, 121, 56], empty: [4, 14, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "s", c: [[7, 0], [6, 1], [7, 1], [6, 2]] }, { t: "z", c: [[4, 1], [5, 1], [3, 2], [4, 2]] }, { t: "j", c: [[5, 2], [3, 3], [4, 3], [5, 3]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "Lime Stacking", en: "Lime Stacking / Second Bag", ja: false, rows: [1019, 1021, 1017, 1021, 993, 899, 960, 768], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[8, 2], [8, 3], [8, 4], [8, 5]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[8, 6], [9, 6], [8, 7], [9, 7]] }, { t: "t", c: [[5, 0], [4, 1], [5, 1], [6, 1]] }, { t: "s", c: [[5, 2], [6, 2], [6, 3], [7, 3]] }, { t: "s", c: [[4, 3], [5, 3], [5, 4], [6, 4]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[6, 0], [7, 0], [7, 1], [7, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[7, 4], [7, 5], [6, 6], [7, 6]] }], then: ["tspin3"] }, { name: "Loyal TD", en: "Loyal TD / Second and Third Bags", ja: false, rows: [1019, 1021, 1017, 1021, 1009, 1011, 768], empty: [0, 2, 6, 2, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[8, 5], [9, 5], [8, 6], [9, 6]] }, { t: "t", c: [[5, 0], [4, 1], [5, 1], [5, 2]] }, { t: "s", c: [[4, 3], [5, 3], [5, 4], [6, 4]] }, { t: "s", c: [[8, 3], [7, 4], [8, 4], [7, 5]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[6, 1], [6, 2], [6, 3], [7, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[4, 4], [4, 5], [5, 5], [6, 5]] }], then: ["tspin3", "tspin2"] }, { name: "STMB Cave", en: "MKO Stacking / STMB Cave", ja: true, rows: [1015, 995, 1019, 1009, 1011, 1011], empty: [0, 0, 4, 14, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[5, 5], [6, 5], [7, 5], [8, 5]] }, { t: "o", c: [[7, 0], [8, 0], [7, 1], [8, 1]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[3, 2], [4, 2], [4, 3], [5, 3]] }, { t: "z", c: [[5, 1], [5, 2], [6, 2], [6, 3]] }, { t: "z", c: [[8, 3], [8, 4], [9, 4], [9, 5]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[4, 4], [5, 4], [6, 4], [4, 5]] }, { t: "l", c: [[4, 0], [5, 0], [6, 0], [6, 1]] }, { t: "l", c: [[7, 2], [8, 2], [7, 3], [7, 4]] }], then: ["tspin2", "tspin2"] }, { name: "MKO\u7A4D\u307F \u305D\u306E2", en: "MKO Stacking / S on S continuation", ja: true, rows: [1015, 995, 615, 583, 2], empty: [8, 28, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[7, 0], [8, 0], [7, 1], [8, 1]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[2, 2], [1, 3], [2, 3], [1, 4]] }, { t: "z", c: [[5, 1], [5, 2], [6, 2], [6, 3]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "l", c: [[4, 0], [5, 0], [6, 0], [6, 1]] }], then: ["tspin2"] }, { name: "\u30DE\u30B8\u30C3\u30AFTD", en: "Magic TD / 2nd bag", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 435, 48, 48], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[7, 2], [7, 3], [7, 4], [7, 5]] }, { t: "o", c: [[5, 2], [6, 2], [5, 3], [6, 3]] }, { t: "o", c: [[4, 6], [5, 6], [4, 7], [5, 7]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [3, 2]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "s", c: [[9, 3], [8, 4], [9, 4], [8, 5]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[5, 4], [6, 4], [4, 5], [5, 5]] }, { t: "j", c: [[4, 1], [5, 1], [6, 1], [4, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[2, 3], [3, 3], [4, 3], [4, 4]] }], then: ["tspin3", "tspin2"] }, { name: "\u30DE\u30B8\u30C3\u30AFTD \u305D\u306E2", en: "Magic TD / 3rd bag(PC)", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 435, 3, 3], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[7, 2], [7, 3], [7, 4], [7, 5]] }, { t: "o", c: [[5, 2], [6, 2], [5, 3], [6, 3]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [3, 2]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "s", c: [[9, 3], [8, 4], [9, 4], [8, 5]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[5, 4], [6, 4], [4, 5], [5, 5]] }, { t: "j", c: [[4, 1], [5, 1], [6, 1], [4, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[2, 3], [3, 3], [4, 3], [4, 4]] }], then: ["tspin3", "tspin2"] }, { name: "\u30DE\u30F3\u30DB\u30FC\u30EB\u7A4D\u307F", en: "Manhole Stacking / 2nd Bag", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 755, 608], empty: [0, 2, 6, 2, 0, 0, 0], book: [{ t: "i", c: [[4, 3], [5, 3], [6, 3], [7, 3]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[4, 4], [5, 4], [4, 5], [5, 5]] }, { t: "t", c: [[5, 0], [6, 0], [7, 0], [6, 1]] }, { t: "s", c: [[4, 1], [5, 1], [5, 2], [6, 2]] }, { t: "s", c: [[8, 3], [7, 4], [8, 4], [7, 5]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[6, 4], [6, 5], [5, 6], [6, 6]] }], then: ["tspin3", "tspin2"] }, { name: "\u30DE\u30F3\u30DB\u30FC\u30EB\u7A4D\u307F \u305D\u306E2", en: "Manhole Stacking / Derivation", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 1011, 64, 64], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 3], [5, 3], [6, 3], [7, 3]] }, { t: "i", c: [[6, 4], [6, 5], [6, 6], [6, 7]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[4, 4], [5, 4], [4, 5], [5, 5]] }, { t: "t", c: [[5, 0], [6, 0], [7, 0], [6, 1]] }, { t: "s", c: [[4, 1], [5, 1], [5, 2], [6, 2]] }, { t: "s", c: [[8, 3], [7, 4], [8, 4], [7, 5]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[9, 3], [9, 4], [8, 5], [9, 5]] }], then: ["tspin3", "tspin2"] }, { name: "Mao-lstrom", en: "Mao-lstrom / First Bag", ja: false, rows: [1021, 1017, 961, 129, 7, 1], empty: [2, 6, 2, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "o", c: [[7, 0], [8, 0], [7, 1], [8, 1]] }, { t: "t", c: [[4, 0], [5, 0], [6, 0], [5, 1]] }, { t: "s", c: [[2, 0], [3, 0], [3, 1], [4, 1]] }, { t: "z", c: [[6, 1], [6, 2], [7, 2], [7, 3]] }, { t: "j", c: [[0, 4], [1, 4], [2, 4], [0, 5]] }, { t: "l", c: [[9, 0], [9, 1], [8, 2], [9, 2]] }], then: ["tspin2"] }, { name: "\u30E1\u30AB\u30CB\u30AB\u30EBTSD v1", en: "Mechanical TSD Setups / Mechanical TSD v1", ja: true, rows: [1021, 1019, 1009, 1016, 1008, 1016, 1016, 768, 512, 512], empty: [0, 4, 14, 0, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 6], [9, 7], [9, 8], [9, 9]] }, { t: "o", c: [[8, 2], [9, 2], [8, 3], [9, 3]] }, { t: "o", c: [[6, 5], [7, 5], [6, 6], [7, 6]] }, { t: "t", c: [[0, 0], [0, 1], [1, 1], [0, 2]] }, { t: "t", c: [[6, 2], [5, 3], [6, 3], [6, 4]] }, { t: "s", c: [[2, 0], [3, 0], [3, 1], [4, 1]] }, { t: "s", c: [[4, 0], [5, 0], [5, 1], [6, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "z", c: [[4, 4], [5, 4], [3, 5], [4, 5]] }, { t: "j", c: [[7, 1], [8, 1], [9, 1], [7, 2]] }, { t: "j", c: [[5, 5], [3, 6], [4, 6], [5, 6]] }, { t: "l", c: [[7, 3], [7, 4], [8, 4], [9, 4]] }, { t: "l", c: [[8, 5], [9, 5], [8, 6], [8, 7]] }], then: ["tspin2"] }, { name: "\u30E1\u30AB\u30CB\u30AB\u30EBTSD v2", en: "Mechanical TSD Setups / Mechanical TSD v2", ja: true, rows: [962, 1015, 995, 967, 1015, 995, 519, 519], empty: [0, 0, 0, 0, 8, 28, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[9, 4], [9, 5], [9, 6], [9, 7]] }, { t: "o", c: [[6, 0], [7, 0], [6, 1], [7, 1]] }, { t: "o", c: [[6, 3], [7, 3], [6, 4], [7, 4]] }, { t: "t", c: [[1, 0], [0, 1], [1, 1], [2, 1]] }, { t: "s", c: [[4, 1], [5, 1], [5, 2], [6, 2]] }, { t: "s", c: [[4, 4], [5, 4], [5, 5], [6, 5]] }, { t: "z", c: [[1, 2], [1, 3], [2, 3], [2, 4]] }, { t: "z", c: [[1, 5], [1, 6], [2, 6], [2, 7]] }, { t: "j", c: [[0, 2], [0, 3], [0, 4], [1, 4]] }, { t: "j", c: [[0, 5], [0, 6], [0, 7], [1, 7]] }, { t: "l", c: [[8, 0], [8, 1], [7, 2], [8, 2]] }, { t: "l", c: [[8, 3], [8, 4], [7, 5], [8, 5]] }], then: ["tspin2", "tspin2"] }, { name: "\u30E1\u30AB\u30CB\u30AB\u30EBTSD v3", en: "Mechanical TSD Setups / Mechanical TSD v3", ja: true, rows: [1019, 1009, 313, 56], empty: [4, 14, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[3, 2], [4, 2], [3, 3], [4, 3]] }, { t: "s", c: [[9, 0], [8, 1], [9, 1], [8, 2]] }, { t: "z", c: [[7, 0], [8, 0], [6, 1], [7, 1]] }, { t: "j", c: [[4, 1], [5, 1], [5, 2], [5, 3]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "\u3082\u3063\u3061\u306E\u6012\u308A", en: "Mochi's Anger / First Bag", ja: true, rows: [654, 1007, 967, 524], empty: [0, 16, 56, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "o", c: [[0, 1], [1, 1], [0, 2], [1, 2]] }, { t: "s", c: [[5, 1], [6, 1], [6, 2], [7, 2]] }, { t: "z", c: [[7, 0], [7, 1], [8, 1], [8, 2]] }, { t: "j", c: [[2, 1], [2, 2], [2, 3], [3, 3]] }, { t: "l", c: [[1, 0], [2, 0], [3, 0], [3, 1]] }], then: ["tspin2"] }, { name: "Neo DDT System", en: "Neo DDT System / J base setup", ja: false, rows: [1007, 999, 995, 963, 1009, 963, 131, 131, 134], empty: [16, 24, 16, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[7, 5], [7, 6], [7, 7], [7, 8]] }, { t: "o", c: [[8, 4], [9, 4], [8, 5], [9, 5]] }, { t: "o", c: [[0, 5], [1, 5], [0, 6], [1, 6]] }, { t: "t", c: [[6, 3], [7, 3], [8, 3], [7, 4]] }, { t: "s", c: [[1, 2], [0, 3], [1, 3], [0, 4]] }, { t: "s", c: [[0, 7], [1, 7], [1, 8], [2, 8]] }, { t: "z", c: [[2, 0], [3, 0], [1, 1], [2, 1]] }, { t: "z", c: [[6, 0], [6, 1], [7, 1], [7, 2]] }, { t: "j", c: [[5, 0], [5, 1], [5, 2], [6, 2]] }, { t: "j", c: [[7, 0], [8, 0], [8, 1], [8, 2]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[4, 4], [5, 4], [6, 4], [6, 5]] }], then: ["tspin2"] }, { name: "Neo DDT System 2", en: "Neo DDT System / TZ base setup 2", ja: false, rows: [1007, 999, 995, 963, 1009, 915, 515, 515, 518], empty: [16, 24, 16, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "i", c: [[9, 5], [9, 6], [9, 7], [9, 8]] }, { t: "o", c: [[7, 4], [8, 4], [7, 5], [8, 5]] }, { t: "o", c: [[0, 5], [1, 5], [0, 6], [1, 6]] }, { t: "t", c: [[7, 0], [8, 0], [9, 0], [8, 1]] }, { t: "s", c: [[1, 2], [0, 3], [1, 3], [0, 4]] }, { t: "s", c: [[0, 7], [1, 7], [1, 8], [2, 8]] }, { t: "z", c: [[2, 0], [3, 0], [1, 1], [2, 1]] }, { t: "z", c: [[7, 1], [7, 2], [8, 2], [8, 3]] }, { t: "j", c: [[6, 1], [6, 2], [6, 3], [7, 3]] }, { t: "j", c: [[4, 4], [5, 4], [6, 4], [4, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[5, 0], [6, 0], [5, 1], [5, 2]] }], then: ["tspin2"] }, { name: "Neo DDT System \u305D\u306E3", en: "Neo DDT System / TJ base setup", ja: false, rows: [1007, 999, 995, 963, 1009, 915, 899, 3, 6], empty: [16, 24, 16, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[8, 1], [8, 2], [8, 3], [8, 4]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[0, 5], [1, 5], [0, 6], [1, 6]] }, { t: "o", c: [[7, 5], [8, 5], [7, 6], [8, 6]] }, { t: "t", c: [[7, 0], [6, 1], [7, 1], [7, 2]] }, { t: "s", c: [[1, 2], [0, 3], [1, 3], [0, 4]] }, { t: "s", c: [[0, 7], [1, 7], [1, 8], [2, 8]] }, { t: "z", c: [[2, 0], [3, 0], [1, 1], [2, 1]] }, { t: "z", c: [[6, 2], [6, 3], [7, 3], [7, 4]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[4, 4], [5, 4], [6, 4], [4, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[5, 0], [6, 0], [5, 1], [5, 2]] }], then: ["tspin2"] }, { name: "Nil-cross", en: "Nil-cross / Opener Derivations", ja: false, rows: [1015, 1019, 1011, 1019, 963, 775, 7, 7], empty: [0, 4, 12, 4, 0, 0, 0, 0], book: [{ t: "i", c: [[7, 0], [7, 1], [7, 2], [7, 3]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[1, 6], [2, 6], [1, 7], [2, 7]] }, { t: "t", c: [[6, 0], [5, 1], [6, 1], [6, 2]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[5, 3], [6, 3], [6, 4], [7, 4]] }, { t: "z", c: [[4, 0], [5, 0], [3, 1], [4, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[1, 3], [1, 4], [1, 5], [2, 5]] }, { t: "l", c: [[8, 2], [9, 2], [8, 3], [8, 4]] }, { t: "l", c: [[9, 3], [9, 4], [8, 5], [9, 5]] }], then: ["tspin3"] }, { name: "Number One", en: "Number One / Basic Setup", ja: false, rows: [100, 999, 1007, 288, 48], empty: [16, 24, 16, 0, 0], book: [{ t: "i", c: [[0, 2], [1, 2], [2, 2], [3, 2]] }, { t: "o", c: [[5, 0], [6, 0], [5, 1], [6, 1]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "z", c: [[7, 1], [8, 1], [6, 2], [7, 2]] }, { t: "j", c: [[2, 0], [0, 1], [1, 1], [2, 1]] }, { t: "l", c: [[5, 2], [5, 3], [4, 4], [5, 4]] }], then: ["tspin2"] }, { name: "\u4F2F\u7236\u871C\u7832", en: "OJI Honey Cup / Overview", ja: true, rows: [959, 991, 927, 991, 799, 823, 513, 512], empty: [0, 32, 96, 32, 0, 0, 0, 0], book: [{ t: "i", c: [[2, 0], [3, 0], [4, 0], [5, 0]] }, { t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[8, 3], [9, 3], [8, 4], [9, 4]] }, { t: "t", c: [[9, 0], [8, 1], [9, 1], [9, 2]] }, { t: "s", c: [[2, 2], [3, 2], [3, 3], [4, 3]] }, { t: "s", c: [[3, 4], [4, 4], [4, 5], [5, 5]] }, { t: "z", c: [[7, 0], [8, 0], [6, 1], [7, 1]] }, { t: "z", c: [[7, 2], [8, 2], [6, 3], [7, 3]] }, { t: "j", c: [[0, 2], [1, 2], [1, 3], [1, 4]] }, { t: "j", c: [[8, 5], [9, 5], [9, 6], [9, 7]] }, { t: "l", c: [[2, 1], [3, 1], [4, 1], [4, 2]] }, { t: "l", c: [[2, 3], [2, 4], [1, 5], [2, 5]] }], then: ["tspin3", "tspin2"] }, { name: "Okey-Cannon", en: "Okey-Cannon", ja: false, rows: [991, 991, 911, 975, 991, 961, 992], empty: [0, 32, 112, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[7, 5], [8, 5], [7, 6], [8, 6]] }, { t: "t", c: [[8, 1], [8, 2], [9, 2], [8, 3]] }, { t: "s", c: [[2, 3], [3, 3], [3, 4], [4, 4]] }, { t: "s", c: [[6, 3], [7, 3], [7, 4], [8, 4]] }, { t: "z", c: [[6, 0], [6, 1], [7, 1], [7, 2]] }, { t: "z", c: [[3, 1], [4, 1], [2, 2], [3, 2]] }, { t: "j", c: [[2, 0], [3, 0], [4, 0], [2, 1]] }, { t: "j", c: [[1, 2], [1, 3], [1, 4], [2, 4]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }, { t: "l", c: [[6, 4], [6, 5], [5, 6], [6, 6]] }], then: ["tspin2", "tspin3"] }, { name: "Okey-Cannon \u305D\u306E2", en: "Okey-Cannon / Other Placements - same Result", ja: false, rows: [991, 991, 911, 975, 991, 967, 998], empty: [0, 32, 112, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [1, 0], [2, 0], [3, 0]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[6, 3], [7, 3], [6, 4], [7, 4]] }, { t: "o", c: [[1, 5], [2, 5], [1, 6], [2, 6]] }, { t: "t", c: [[9, 0], [8, 1], [9, 1], [9, 2]] }, { t: "s", c: [[4, 0], [3, 1], [4, 1], [3, 2]] }, { t: "s", c: [[2, 3], [3, 3], [3, 4], [4, 4]] }, { t: "z", c: [[7, 1], [7, 2], [8, 2], [8, 3]] }, { t: "z", c: [[6, 5], [7, 5], [5, 6], [6, 6]] }, { t: "j", c: [[6, 0], [7, 0], [8, 0], [6, 1]] }, { t: "j", c: [[1, 2], [1, 3], [1, 4], [2, 4]] }, { t: "l", c: [[0, 1], [1, 1], [2, 1], [2, 2]] }, { t: "l", c: [[8, 4], [8, 5], [7, 6], [8, 6]] }], then: ["tspin2", "tspin3"] }, { name: "\u30AA\u30EA\u30FC\u30D6\u7A4D\u307F", en: "Olive Stacking / Overview", ja: true, rows: [1007, 1015, 999, 1015, 967, 591, 15], empty: [0, 8, 24, 8, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[2, 5], [3, 5], [2, 6], [3, 6]] }, { t: "t", c: [[5, 0], [4, 1], [5, 1], [5, 2]] }, { t: "s", c: [[6, 1], [7, 1], [7, 2], [8, 2]] }, { t: "s", c: [[7, 3], [6, 4], [7, 4], [6, 5]] }, { t: "z", c: [[1, 2], [1, 3], [2, 3], [2, 4]] }, { t: "z", c: [[8, 3], [8, 4], [9, 4], [9, 5]] }, { t: "j", c: [[8, 1], [9, 1], [9, 2], [9, 3]] }, { t: "j", c: [[6, 2], [4, 3], [5, 3], [6, 3]] }, { t: "l", c: [[2, 0], [3, 0], [2, 1], [2, 2]] }, { t: "l", c: [[1, 4], [1, 5], [0, 6], [1, 6]] }], then: ["tspin3", "tspin2"] }, { name: "PC-Spin (Okey Version)", en: "PC-Spin (Okey Version)", ja: false, rows: [1015, 1019, 1011, 1019, 483, 103, 7, 7], empty: [0, 4, 12, 4, 0, 0, 0, 0], book: [{ t: "i", c: [[1, 3], [1, 4], [1, 5], [1, 6]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[6, 3], [7, 3], [6, 4], [7, 4]] }, { t: "t", c: [[6, 0], [5, 1], [6, 1], [6, 2]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[9, 2], [8, 3], [9, 3], [8, 4]] }, { t: "z", c: [[4, 0], [5, 0], [3, 1], [4, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[5, 3], [5, 4], [5, 5], [6, 5]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }, { t: "l", c: [[2, 5], [2, 6], [1, 7], [2, 7]] }], then: ["tspin3"] }, { name: "PC-Spin", en: "PC-Spin / 6-line Perfect Clear opener", ja: false, rows: [959, 991, 927, 991, 799, 831, 512, 512], empty: [0, 32, 96, 32, 0, 0, 0, 0], book: [{ t: "i", c: [[2, 0], [3, 0], [4, 0], [5, 0]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[8, 3], [9, 3], [8, 4], [9, 4]] }, { t: "t", c: [[7, 0], [6, 1], [7, 1], [8, 1]] }, { t: "s", c: [[2, 2], [3, 2], [3, 3], [4, 3]] }, { t: "s", c: [[3, 4], [4, 4], [4, 5], [5, 5]] }, { t: "z", c: [[1, 2], [1, 3], [2, 3], [2, 4]] }, { t: "z", c: [[7, 2], [8, 2], [6, 3], [7, 3]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[8, 5], [9, 5], [9, 6], [9, 7]] }, { t: "l", c: [[2, 1], [3, 1], [4, 1], [4, 2]] }, { t: "l", c: [[1, 4], [1, 5], [2, 5], [3, 5]] }], then: ["tspin3", "tspin2"] }, { name: "\u771FPT\u7A4D\u307F", en: "PT Stacking / True PT Stacking", ja: true, rows: [1015, 999, 1015, 903, 527, 527, 527, 527], empty: [8, 24, 8, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[9, 4], [9, 5], [9, 6], [9, 7]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[1, 5], [2, 5], [1, 6], [2, 6]] }, { t: "t", c: [[9, 1], [8, 2], [9, 2], [9, 3]] }, { t: "s", c: [[6, 2], [7, 2], [7, 3], [8, 3]] }, { t: "s", c: [[1, 3], [2, 3], [2, 4], [3, 4]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[5, 1], [6, 1], [4, 2], [5, 2]] }, { t: "j", c: [[0, 2], [0, 3], [0, 4], [1, 4]] }, { t: "j", c: [[0, 5], [0, 6], [0, 7], [1, 7]] }, { t: "l", c: [[2, 0], [2, 1], [1, 2], [2, 2]] }, { t: "l", c: [[3, 5], [3, 6], [2, 7], [3, 7]] }], then: ["tspin3"] }, { name: "\u30DB\u30C3\u30C8\u30B1\u30FC\u30AD\u7A4D\u307F", en: "Pancake Stacking / Overview", ja: true, rows: [1007, 1015, 999, 1015, 967, 975, 768], empty: [0, 8, 24, 8, 0, 0, 0], book: [{ t: "i", c: [[8, 1], [8, 2], [8, 3], [8, 4]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[6, 3], [7, 3], [6, 4], [7, 4]] }, { t: "t", c: [[7, 0], [6, 1], [7, 1], [7, 2]] }, { t: "s", c: [[0, 2], [1, 2], [1, 3], [2, 3]] }, { t: "s", c: [[1, 4], [2, 4], [2, 5], [3, 5]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[5, 2], [6, 2], [4, 3], [5, 3]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[2, 0], [3, 0], [2, 1], [2, 2]] }, { t: "l", c: [[6, 5], [7, 5], [8, 5], [8, 6]] }], then: ["tspin3", "tspin2"] }, { name: "Perfect Clear Setups", en: "Perfect Clear Setups / Perfect Clear Opener", ja: false, rows: [1007, 1007, 1007, 895, 575, 775, 268, 8], empty: [0, 0, 0, 128, 448, 0, 0, 0], book: [{ t: "i", c: [[0, 3], [1, 3], [2, 3], [3, 3]] }, { t: "i", c: [[2, 4], [3, 4], [4, 4], [5, 4]] }, { t: "o", c: [[1, 1], [2, 1], [1, 2], [2, 2]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "t", c: [[9, 0], [8, 1], [9, 1], [9, 2]] }, { t: "s", c: [[7, 2], [8, 2], [8, 3], [9, 3]] }, { t: "s", c: [[9, 4], [8, 5], [9, 5], [8, 6]] }, { t: "z", c: [[7, 0], [8, 0], [6, 1], [7, 1]] }, { t: "z", c: [[2, 5], [2, 6], [3, 6], [3, 7]] }, { t: "j", c: [[2, 0], [3, 0], [3, 1], [3, 2]] }, { t: "j", c: [[6, 2], [4, 3], [5, 3], [6, 3]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[5, 0], [6, 0], [5, 1], [5, 2]] }], then: ["tspin2"] }, { name: "Perfect Clear Setups \u305D\u306E2", en: "Perfect Clear Setups / Yamaha Stacking", ja: false, rows: [991, 1007, 975, 1007, 783, 31, 7, 7], empty: [0, 16, 48, 16, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[2, 4], [2, 5], [2, 6], [2, 7]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "t", c: [[8, 0], [7, 1], [8, 1], [8, 2]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[7, 3], [8, 3], [8, 4], [9, 4]] }, { t: "z", c: [[6, 0], [7, 0], [5, 1], [6, 1]] }, { t: "z", c: [[6, 2], [7, 2], [5, 3], [6, 3]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[3, 3], [3, 4], [3, 5], [4, 5]] }, { t: "l", c: [[3, 0], [4, 0], [3, 1], [3, 2]] }, { t: "l", c: [[2, 1], [2, 2], [1, 3], [2, 3]] }], then: ["tspin3"] }, { name: "\u30D1\u30FC\u30D5\u30A7\u30AF\u30C8DT", en: "Perfect DT / First Bag", ja: true, rows: [895, 575, 632, 16, 24], empty: [128, 448, 0, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "s", c: [[4, 1], [5, 1], [5, 2], [6, 2]] }, { t: "z", c: [[2, 0], [2, 1], [3, 1], [3, 2]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "l", c: [[4, 2], [4, 3], [3, 4], [4, 4]] }], then: ["tspin2"] }, { name: "Pi cannon", en: "Pi cannon / Second bag", ja: false, rows: [1007, 1007, 967, 975, 1007, 782, 792, 512], empty: [0, 16, 56, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[5, 0], [6, 0], [5, 1], [6, 1]] }, { t: "o", c: [[7, 3], [8, 3], [7, 4], [8, 4]] }, { t: "t", c: [[1, 3], [2, 3], [3, 3], [2, 4]] }, { t: "s", c: [[9, 0], [8, 1], [9, 1], [8, 2]] }, { t: "s", c: [[0, 4], [1, 4], [1, 5], [2, 5]] }, { t: "z", c: [[2, 1], [3, 1], [1, 2], [2, 2]] }, { t: "z", c: [[8, 5], [8, 6], [9, 6], [9, 7]] }, { t: "j", c: [[1, 0], [2, 0], [3, 0], [1, 1]] }, { t: "j", c: [[3, 4], [3, 5], [3, 6], [4, 6]] }, { t: "l", c: [[7, 0], [8, 0], [7, 1], [7, 2]] }, { t: "l", c: [[6, 2], [6, 3], [5, 4], [6, 4]] }], then: ["tspin2", "tspin3"] }, { name: "Pseudo-PC", en: "Pseudo-PC / '''[https://harddrop.com/wiki/Polymer_T-Spins#Yogsothoth Yogsothoth] Path'''", ja: false, rows: [1015, 991, 1015, 995, 967, 903, 193, 65], empty: [0, 0, 8, 28, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[6, 2], [7, 2], [6, 3], [7, 3]] }, { t: "o", c: [[1, 4], [2, 4], [1, 5], [2, 5]] }, { t: "t", c: [[0, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[1, 0], [2, 0], [2, 1], [3, 1]] }, { t: "s", c: [[7, 5], [6, 6], [7, 6], [6, 7]] }, { t: "z", c: [[4, 1], [4, 2], [5, 2], [5, 3]] }, { t: "z", c: [[1, 2], [2, 2], [0, 3], [1, 3]] }, { t: "j", c: [[8, 0], [6, 1], [7, 1], [8, 1]] }, { t: "j", c: [[8, 3], [6, 4], [7, 4], [8, 4]] }, { t: "l", c: [[9, 0], [9, 1], [8, 2], [9, 2]] }, { t: "l", c: [[9, 3], [9, 4], [8, 5], [9, 5]] }], then: ["tspin2"] }, { name: "Pseudo-PC \u305D\u306E2", en: "Pseudo-PC / '''[[TST Tower]] Path '''", ja: false, rows: [1015, 991, 1015, 995, 967, 967, 193, 1], empty: [0, 0, 8, 28, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[6, 2], [7, 2], [6, 3], [7, 3]] }, { t: "o", c: [[1, 4], [2, 4], [1, 5], [2, 5]] }, { t: "t", c: [[0, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[1, 0], [2, 0], [2, 1], [3, 1]] }, { t: "s", c: [[8, 3], [7, 4], [8, 4], [7, 5]] }, { t: "z", c: [[4, 1], [4, 2], [5, 2], [5, 3]] }, { t: "z", c: [[1, 2], [2, 2], [0, 3], [1, 3]] }, { t: "j", c: [[8, 0], [6, 1], [7, 1], [8, 1]] }, { t: "j", c: [[6, 4], [6, 5], [6, 6], [7, 6]] }, { t: "l", c: [[9, 0], [9, 1], [8, 2], [9, 2]] }, { t: "l", c: [[9, 3], [9, 4], [8, 5], [9, 5]] }], then: ["tspin2"] }, { name: "Pseudo-PC \u305D\u306E3", en: "Pseudo-PC / '''Pseudo-TD'''", ja: false, rows: [1015, 1007, 999, 1007, 483, 499, 193, 1], empty: [0, 16, 24, 16, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[5, 1], [5, 2], [5, 3], [5, 4]] }, { t: "o", c: [[6, 2], [7, 2], [6, 3], [7, 3]] }, { t: "o", c: [[0, 3], [1, 3], [0, 4], [1, 4]] }, { t: "t", c: [[0, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[1, 0], [2, 0], [2, 1], [3, 1]] }, { t: "s", c: [[1, 2], [2, 2], [2, 3], [3, 3]] }, { t: "z", c: [[8, 3], [9, 3], [7, 4], [8, 4]] }, { t: "z", c: [[7, 5], [8, 5], [6, 6], [7, 6]] }, { t: "j", c: [[8, 0], [6, 1], [7, 1], [8, 1]] }, { t: "j", c: [[6, 4], [4, 5], [5, 5], [6, 5]] }, { t: "l", c: [[9, 0], [9, 1], [8, 2], [9, 2]] }, { t: "l", c: [[0, 5], [1, 5], [0, 6], [0, 7]] }], then: ["tspin3"] }, { name: "Pseudo-PC \u305D\u306E4", en: "Pseudo-PC / '''Extras'''", ja: false, rows: [1015, 1007, 1015, 995, 967, 743, 739, 512, 512], empty: [0, 0, 8, 28, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[9, 5], [9, 6], [9, 7], [9, 8]] }, { t: "o", c: [[6, 2], [7, 2], [6, 3], [7, 3]] }, { t: "o", c: [[8, 3], [9, 3], [8, 4], [9, 4]] }, { t: "t", c: [[0, 0], [0, 1], [1, 1], [0, 2]] }, { t: "t", c: [[5, 1], [4, 2], [5, 2], [5, 3]] }, { t: "s", c: [[1, 0], [2, 0], [2, 1], [3, 1]] }, { t: "s", c: [[6, 4], [5, 5], [6, 5], [5, 6]] }, { t: "z", c: [[1, 2], [2, 2], [0, 3], [1, 3]] }, { t: "z", c: [[1, 5], [2, 5], [0, 6], [1, 6]] }, { t: "j", c: [[8, 0], [6, 1], [7, 1], [8, 1]] }, { t: "j", c: [[0, 4], [1, 4], [2, 4], [0, 5]] }, { t: "l", c: [[9, 0], [9, 1], [8, 2], [9, 2]] }, { t: "l", c: [[7, 4], [7, 5], [6, 6], [7, 6]] }], then: ["tspin2", "tspin2"] }, { name: "\u30AF\u30A4\u30C3\u30AF\u30BF\u30EF\u30FC\u6539", en: "Quick Tower / Quick Tower 2", ja: true, rows: [1006, 974, 1006, 1007, 975, 1007, 8, 24], empty: [0, 0, 0, 16, 48, 16, 0, 0], book: [{ t: "i", c: [[5, 0], [6, 0], [7, 0], [8, 0]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "t", c: [[1, 2], [0, 3], [1, 3], [2, 3]] }, { t: "s", c: [[6, 1], [5, 2], [6, 2], [5, 3]] }, { t: "s", c: [[3, 3], [2, 4], [3, 4], [2, 5]] }, { t: "z", c: [[7, 2], [8, 2], [6, 3], [7, 3]] }, { t: "z", c: [[6, 4], [7, 4], [5, 5], [6, 5]] }, { t: "j", c: [[9, 0], [7, 1], [8, 1], [9, 1]] }, { t: "j", c: [[3, 5], [3, 6], [3, 7], [4, 7]] }, { t: "l", c: [[3, 0], [3, 1], [2, 2], [3, 2]] }, { t: "l", c: [[8, 3], [8, 4], [7, 5], [8, 5]] }], then: ["tspin3"] }, { name: "Rabbit Stacking", en: "Rabbit Stacking / Setup Outline", ja: false, rows: [959, 991, 927, 991, 791, 819, 515, 513], empty: [0, 32, 96, 32, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "i", c: [[9, 4], [9, 5], [9, 6], [9, 7]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[1, 3], [2, 3], [1, 4], [2, 4]] }, { t: "t", c: [[9, 0], [8, 1], [9, 1], [9, 2]] }, { t: "s", c: [[4, 1], [3, 2], [4, 2], [3, 3]] }, { t: "s", c: [[1, 5], [0, 6], [1, 6], [0, 7]] }, { t: "z", c: [[7, 0], [8, 0], [6, 1], [7, 1]] }, { t: "z", c: [[7, 2], [8, 2], [6, 3], [7, 3]] }, { t: "j", c: [[3, 0], [4, 0], [5, 0], [3, 1]] }, { t: "j", c: [[4, 3], [4, 4], [4, 5], [5, 5]] }, { t: "l", c: [[2, 0], [2, 1], [1, 2], [2, 2]] }, { t: "l", c: [[8, 3], [9, 3], [8, 4], [8, 5]] }], then: ["tspin3"] }, { name: "Rainbow Parfait", en: "Rainbow Parfait / Second Bag", ja: false, rows: [991, 991, 991, 767, 127, 199, 67, 64], empty: [0, 0, 0, 256, 896, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [1, 0], [2, 0], [3, 0]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "o", c: [[3, 2], [4, 2], [3, 3], [4, 3]] }, { t: "o", c: [[1, 3], [2, 3], [1, 4], [2, 4]] }, { t: "t", c: [[6, 0], [6, 1], [7, 1], [6, 2]] }, { t: "s", c: [[0, 1], [1, 1], [1, 2], [2, 2]] }, { t: "s", c: [[7, 2], [6, 3], [7, 3], [6, 4]] }, { t: "z", c: [[8, 1], [8, 2], [9, 2], [9, 3]] }, { t: "z", c: [[1, 5], [2, 5], [0, 6], [1, 6]] }, { t: "j", c: [[4, 0], [2, 1], [3, 1], [4, 1]] }, { t: "j", c: [[5, 3], [3, 4], [4, 4], [5, 4]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }, { t: "l", c: [[6, 5], [7, 5], [6, 6], [6, 7]] }], then: ["tspin2"] }, { name: "Rubber Fang", en: "Rubber Fang", ja: false, rows: [895, 831, 783, 783, 967, 911, 911, 768], empty: [128, 192, 128, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[7, 5], [8, 5], [7, 6], [8, 6]] }, { t: "t", c: [[4, 0], [5, 0], [6, 0], [5, 1]] }, { t: "s", c: [[2, 0], [3, 0], [3, 1], [4, 1]] }, { t: "s", c: [[0, 2], [1, 2], [1, 3], [2, 3]] }, { t: "z", c: [[2, 1], [2, 2], [3, 2], [3, 3]] }, { t: "z", c: [[2, 4], [2, 5], [3, 5], [3, 6]] }, { t: "j", c: [[8, 3], [6, 4], [7, 4], [8, 4]] }, { t: "j", c: [[1, 4], [1, 5], [1, 6], [2, 6]] }, { t: "l", c: [[8, 0], [9, 0], [8, 1], [8, 2]] }, { t: "l", c: [[9, 5], [9, 6], [8, 7], [9, 7]] }], then: ["tspin2"] }, { name: "Ruby Stacking", en: "Ruby Stacking / Second Bag and later", ja: false, rows: [991, 959, 927, 959, 902, 960, 960, 960], empty: [0, 64, 96, 64, 0, 0, 0, 0], book: [{ t: "i", c: [[1, 0], [2, 0], [3, 0], [4, 0]] }, { t: "i", c: [[2, 3], [3, 3], [4, 3], [5, 3]] }, { t: "o", c: [[7, 2], [8, 2], [7, 3], [8, 3]] }, { t: "o", c: [[6, 6], [7, 6], [6, 7], [7, 7]] }, { t: "t", c: [[0, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[6, 0], [7, 0], [7, 1], [8, 1]] }, { t: "s", c: [[0, 3], [1, 3], [1, 4], [2, 4]] }, { t: "z", c: [[2, 1], [3, 1], [1, 2], [2, 2]] }, { t: "z", c: [[4, 1], [5, 1], [3, 2], [4, 2]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[9, 3], [7, 4], [8, 4], [9, 4]] }, { t: "l", c: [[6, 5], [7, 5], [8, 5], [8, 6]] }, { t: "l", c: [[9, 5], [9, 6], [8, 7], [9, 7]] }], then: ["tspin3"] }, { name: "SBSD", en: "SBSD / ZS variant", ja: false, rows: [895, 575, 959, 799, 831, 831], empty: [0, 0, 64, 224, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[1, 5], [2, 5], [3, 5], [4, 5]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[8, 4], [9, 4], [8, 5], [9, 5]] }, { t: "s", c: [[7, 2], [8, 2], [8, 3], [9, 3]] }, { t: "s", c: [[1, 3], [0, 4], [1, 4], [0, 5]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[1, 2], [2, 2], [2, 3], [2, 4]] }, { t: "l", c: [[3, 0], [4, 0], [3, 1], [3, 2]] }, { t: "l", c: [[3, 4], [4, 4], [5, 4], [5, 5]] }], then: ["tspin2", "tspin2"] }, { name: "SBSD \u305D\u306E2", en: "SBSD / ZK variant", ja: false, rows: [895, 575, 1007, 967, 783, 527, 519, 1], empty: [0, 0, 16, 56, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[0, 4], [1, 4], [2, 4], [3, 4]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[1, 2], [2, 2], [1, 3], [2, 3]] }, { t: "s", c: [[5, 2], [6, 2], [6, 3], [7, 3]] }, { t: "s", c: [[7, 2], [8, 2], [8, 3], [9, 3]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[2, 5], [3, 5], [1, 6], [2, 6]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[8, 4], [9, 4], [9, 5], [9, 6]] }, { t: "l", c: [[3, 0], [4, 0], [3, 1], [3, 2]] }, { t: "l", c: [[0, 5], [1, 5], [0, 6], [0, 7]] }], then: ["tspin2", "tspin2"] }, { name: "SBSD \u305D\u306E3", en: "SBSD / LJ variant", ja: false, rows: [895, 575, 959, 799, 30], empty: [128, 448, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "s", c: [[7, 2], [8, 2], [8, 3], [9, 3]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[2, 2], [2, 3], [3, 3], [3, 4]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[1, 2], [1, 3], [1, 4], [2, 4]] }, { t: "l", c: [[3, 0], [4, 0], [3, 1], [3, 2]] }, { t: "l", c: [[4, 2], [5, 2], [4, 3], [4, 4]] }], then: ["tspin2"] }, { name: "SBSD \u305D\u306E4", en: "SBSD / Replacing TSD with STSD", ja: false, rows: [895, 575, 959, 799, 63, 63, 3, 3], empty: [0, 0, 64, 224, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[1, 5], [2, 5], [3, 5], [4, 5]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "s", c: [[7, 2], [8, 2], [8, 3], [9, 3]] }, { t: "s", c: [[1, 3], [0, 4], [1, 4], [0, 5]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[1, 2], [2, 2], [2, 3], [2, 4]] }, { t: "l", c: [[3, 0], [4, 0], [3, 1], [3, 2]] }, { t: "l", c: [[3, 4], [4, 4], [5, 4], [5, 5]] }], then: ["tspin2"] }, { name: "SZ Double Triple Setups", en: "SZ Double Triple Setups / T piece Overhang", ja: false, rows: [383, 895, 575, 127, 127, 125, 228], empty: [0, 128, 448, 0, 0, 0, 0], book: [{ t: "i", c: [[3, 0], [3, 1], [3, 2], [3, 3]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "o", c: [[1, 1], [2, 1], [1, 2], [2, 2]] }, { t: "o", c: [[1, 3], [2, 3], [1, 4], [2, 4]] }, { t: "t", c: [[4, 3], [5, 3], [6, 3], [5, 4]] }, { t: "s", c: [[6, 0], [5, 1], [6, 1], [5, 2]] }, { t: "s", c: [[3, 4], [2, 5], [3, 5], [2, 6]] }, { t: "z", c: [[8, 0], [8, 1], [9, 1], [9, 2]] }, { t: "z", c: [[4, 4], [4, 5], [5, 5], [5, 6]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[6, 4], [6, 5], [6, 6], [7, 6]] }, { t: "l", c: [[4, 0], [5, 0], [4, 1], [4, 2]] }], then: ["tspin2"] }, { name: "SZ Double Triple Setups \u305D\u306E2", en: "SZ Double Triple Setups / Leaving a hole below S piece", ja: false, rows: [351, 895, 575, 112, 48], empty: [0, 128, 448, 0, 0], book: [{ t: "i", c: [[4, 0], [4, 1], [4, 2], [4, 3]] }, { t: "o", c: [[1, 1], [2, 1], [1, 2], [2, 2]] }, { t: "s", c: [[6, 0], [5, 1], [6, 1], [5, 2]] }, { t: "z", c: [[8, 0], [8, 1], [9, 1], [9, 2]] }, { t: "z", c: [[5, 3], [6, 3], [4, 4], [5, 4]] }, { t: "j", c: [[2, 0], [3, 0], [3, 1], [3, 2]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "SZDDT Cannon", en: "SZDDT Cannon / Bag 1", ja: false, rows: [394, 1019, 1009, 3, 2, 2], empty: [0, 4, 14, 0, 0, 0], book: [{ t: "i", c: [[4, 2], [5, 2], [6, 2], [7, 2]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "s", c: [[1, 0], [0, 1], [1, 1], [0, 2]] }, { t: "z", c: [[7, 0], [8, 0], [6, 1], [7, 1]] }, { t: "j", c: [[0, 3], [1, 3], [1, 4], [1, 5]] }, { t: "l", c: [[3, 0], [3, 1], [4, 1], [5, 1]] }], then: ["tspin2"] }, { name: "\u30BD\u30FC\u30B9\u7A4D\u307F", en: "Sauce Stacking / 2nd Bag", ja: true, rows: [975, 1019, 1011, 1019, 963, 903, 903], empty: [0, 4, 12, 4, 0, 0, 0], book: [{ t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[1, 5], [2, 5], [1, 6], [2, 6]] }, { t: "t", c: [[7, 1], [6, 2], [7, 2], [7, 3]] }, { t: "s", c: [[2, 0], [3, 0], [3, 1], [4, 1]] }, { t: "s", c: [[5, 3], [6, 3], [6, 4], [7, 4]] }, { t: "z", c: [[6, 0], [7, 0], [5, 1], [6, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[0, 2], [1, 2], [1, 3], [1, 4]] }, { t: "j", c: [[8, 3], [8, 4], [8, 5], [9, 5]] }, { t: "l", c: [[8, 0], [9, 0], [8, 1], [8, 2]] }, { t: "l", c: [[7, 5], [7, 6], [8, 6], [9, 6]] }], then: ["tspin3"] }, { name: "Scaffold Stacking", en: "Scaffold Stacking / Second Bag", ja: false, rows: [799, 799, 799, 895, 831, 895, 264, 384, 128], empty: [0, 0, 0, 128, 192, 128, 0, 0, 0], book: [{ t: "i", c: [[8, 2], [8, 3], [8, 4], [8, 5]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "t", c: [[4, 3], [5, 3], [6, 3], [5, 4]] }, { t: "s", c: [[2, 1], [3, 1], [3, 2], [4, 2]] }, { t: "s", c: [[8, 6], [7, 7], [8, 7], [7, 8]] }, { t: "z", c: [[2, 2], [2, 3], [3, 3], [3, 4]] }, { t: "z", c: [[2, 4], [2, 5], [3, 5], [3, 6]] }, { t: "j", c: [[0, 2], [1, 2], [1, 3], [1, 4]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[2, 0], [3, 0], [4, 0], [4, 1]] }, { t: "l", c: [[4, 4], [4, 5], [5, 5], [6, 5]] }], then: ["tspin3"] }, { name: "TZT\u7832\u6539", en: "Sewer", ja: true, rows: [994, 1019, 1011, 1019, 995, 39, 47, 96, 48], empty: [0, 4, 12, 4, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "i", c: [[5, 3], [5, 4], [5, 5], [5, 6]] }, { t: "o", c: [[6, 0], [7, 0], [6, 1], [7, 1]] }, { t: "o", c: [[7, 3], [8, 3], [7, 4], [8, 4]] }, { t: "t", c: [[1, 2], [0, 3], [1, 3], [1, 4]] }, { t: "s", c: [[1, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[1, 5], [2, 5], [2, 6], [3, 6]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "z", c: [[5, 7], [6, 7], [4, 8], [5, 8]] }, { t: "j", c: [[5, 0], [3, 1], [4, 1], [5, 1]] }, { t: "j", c: [[0, 4], [0, 5], [0, 6], [1, 6]] }, { t: "l", c: [[8, 0], [9, 0], [8, 1], [8, 2]] }, { t: "l", c: [[6, 2], [7, 2], [6, 3], [6, 4]] }], then: ["tspin3"] }, { name: "TZT\u7832\u6539 \u305D\u306E2", en: "Sewer / British Sewer", ja: true, rows: [798, 991, 927, 991, 799, 828, 768, 768, 896], empty: [0, 32, 96, 32, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[9, 5], [9, 6], [9, 7], [9, 8]] }, { t: "o", c: [[3, 2], [4, 2], [3, 3], [4, 3]] }, { t: "o", c: [[0, 3], [1, 3], [0, 4], [1, 4]] }, { t: "t", c: [[8, 3], [8, 4], [9, 4], [8, 5]] }, { t: "s", c: [[1, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[3, 4], [4, 4], [4, 5], [5, 5]] }, { t: "z", c: [[2, 1], [3, 1], [1, 2], [2, 2]] }, { t: "z", c: [[7, 2], [8, 2], [6, 3], [7, 3]] }, { t: "j", c: [[8, 0], [6, 1], [7, 1], [8, 1]] }, { t: "j", c: [[2, 3], [2, 4], [2, 5], [3, 5]] }, { t: "l", c: [[2, 0], [3, 0], [4, 0], [4, 1]] }, { t: "l", c: [[8, 6], [8, 7], [7, 8], [8, 8]] }], then: ["tspin3"] }, { name: "Slot TST", en: "Slot TST / 2nd Bag", ja: false, rows: [1015, 999, 1015, 903, 783, 783, 15, 15], empty: [8, 24, 8, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[0, 1], [1, 1], [0, 2], [1, 2]] }, { t: "o", c: [[8, 4], [9, 4], [8, 5], [9, 5]] }, { t: "t", c: [[9, 1], [8, 2], [9, 2], [9, 3]] }, { t: "s", c: [[6, 2], [7, 2], [7, 3], [8, 3]] }, { t: "s", c: [[2, 5], [1, 6], [2, 6], [1, 7]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[5, 1], [6, 1], [4, 2], [5, 2]] }, { t: "j", c: [[2, 2], [2, 3], [2, 4], [3, 4]] }, { t: "j", c: [[0, 3], [1, 3], [1, 4], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [2, 0], [2, 1]] }, { t: "l", c: [[3, 5], [3, 6], [2, 7], [3, 7]] }], then: ["tspin3"] }, { name: "\u5B64\u6708\u7A4D\u307F", en: "Solitary Moon Stacking / 2nd bag", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 499, 96, 32], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "o", c: [[6, 2], [7, 2], [6, 3], [7, 3]] }, { t: "o", c: [[7, 4], [8, 4], [7, 5], [8, 5]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [3, 2]] }, { t: "s", c: [[4, 0], [5, 0], [5, 1], [6, 1]] }, { t: "s", c: [[6, 5], [5, 6], [6, 6], [5, 7]] }, { t: "z", c: [[4, 1], [4, 2], [5, 2], [5, 3]] }, { t: "z", c: [[5, 4], [6, 4], [4, 5], [5, 5]] }, { t: "j", c: [[7, 1], [8, 1], [8, 2], [8, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[2, 3], [3, 3], [4, 3], [4, 4]] }], then: ["tspin3", "tspin2"] }, { name: "Special Triple Triple", en: "Special Triple Triple / Triple Triple Openers", ja: false, rows: [991, 767, 639, 767, 539, 793, 57, 56], empty: [0, 256, 384, 256, 0, 0, 0, 0], book: [{ t: "i", c: [[3, 0], [3, 1], [3, 2], [3, 3]] }, { t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "o", c: [[6, 0], [7, 0], [6, 1], [7, 1]] }, { t: "o", c: [[0, 1], [1, 1], [0, 2], [1, 2]] }, { t: "t", c: [[4, 0], [4, 1], [5, 1], [4, 2]] }, { t: "s", c: [[2, 2], [1, 3], [2, 3], [1, 4]] }, { t: "s", c: [[5, 2], [6, 2], [6, 3], [7, 3]] }, { t: "z", c: [[4, 3], [5, 3], [3, 4], [4, 4]] }, { t: "z", c: [[4, 5], [4, 6], [5, 6], [5, 7]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[3, 5], [3, 6], [3, 7], [4, 7]] }, { t: "l", c: [[0, 0], [1, 0], [2, 0], [2, 1]] }, { t: "l", c: [[9, 3], [9, 4], [8, 5], [9, 5]] }], then: ["tspin3"] }, { name: "\u30B9\u30C6\u30FC\u30D6\u30EBTST", en: "Stable TST / 2nd bag", ja: true, rows: [1015, 999, 1015, 967, 975, 911, 768, 768], empty: [8, 24, 8, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[4, 0], [5, 0], [6, 0], [7, 0]] }, { t: "i", c: [[0, 2], [0, 3], [0, 4], [0, 5]] }, { t: "o", c: [[6, 2], [7, 2], [6, 3], [7, 3]] }, { t: "o", c: [[8, 6], [9, 6], [8, 7], [9, 7]] }, { t: "t", c: [[9, 3], [8, 4], [9, 4], [9, 5]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "s", c: [[6, 4], [7, 4], [7, 5], [8, 5]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[5, 1], [6, 1], [4, 2], [5, 2]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[2, 2], [2, 3], [2, 4], [3, 4]] }, { t: "l", c: [[1, 1], [2, 1], [1, 2], [1, 3]] }, { t: "l", c: [[1, 4], [1, 5], [2, 5], [3, 5]] }], then: ["tspin3"] }, { name: "Swanboat", en: "Swanboat", ja: false, rows: [127, 111, 111, 111, 1015, 995, 615, 519, 512], empty: [0, 0, 0, 0, 8, 28, 0, 0, 0], book: [{ t: "i", c: [[0, 1], [0, 2], [0, 3], [0, 4]] }, { t: "i", c: [[9, 5], [9, 6], [9, 7], [9, 8]] }, { t: "o", c: [[5, 0], [6, 0], [5, 1], [6, 1]] }, { t: "o", c: [[5, 5], [6, 5], [5, 6], [6, 6]] }, { t: "t", c: [[2, 0], [3, 0], [4, 0], [3, 1]] }, { t: "s", c: [[0, 0], [1, 0], [1, 1], [2, 1]] }, { t: "s", c: [[3, 2], [2, 3], [3, 3], [2, 4]] }, { t: "z", c: [[8, 4], [9, 4], [7, 5], [8, 5]] }, { t: "z", c: [[1, 5], [1, 6], [2, 6], [2, 7]] }, { t: "j", c: [[6, 2], [6, 3], [6, 4], [7, 4]] }, { t: "j", c: [[0, 5], [0, 6], [0, 7], [1, 7]] }, { t: "l", c: [[1, 2], [2, 2], [1, 3], [1, 4]] }, { t: "l", c: [[5, 2], [5, 3], [4, 4], [5, 4]] }], then: ["tspin2"] }, { name: "Synergy DT", en: "Synergy DT / First and second bag", ja: false, rows: [991, 963, 991, 911, 967, 839, 775, 7], empty: [0, 0, 32, 112, 0, 0, 0, 0], book: [{ t: "i", c: [[1, 0], [2, 0], [3, 0], [4, 0]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[8, 3], [9, 3], [8, 4], [9, 4]] }, { t: "o", c: [[8, 5], [9, 5], [8, 6], [9, 6]] }, { t: "t", c: [[0, 0], [0, 1], [1, 1], [0, 2]] }, { t: "s", c: [[8, 0], [7, 1], [8, 1], [7, 2]] }, { t: "s", c: [[7, 3], [6, 4], [7, 4], [6, 5]] }, { t: "z", c: [[1, 2], [2, 2], [0, 3], [1, 3]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[1, 4], [2, 4], [2, 5], [2, 6]] }, { t: "j", c: [[1, 5], [1, 6], [1, 7], [2, 7]] }, { t: "l", c: [[6, 0], [7, 0], [6, 1], [6, 2]] }, { t: "l", c: [[9, 0], [9, 1], [8, 2], [9, 2]] }], then: ["tspin2"] }, { name: "T-Spin Snaking", en: "T-Spin Snaking / STSD Snake", ja: false, rows: [1011, 1011, 1015, 1009, 1017, 57, 61, 17, 19, 3], empty: [8, 12, 8, 0, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[0, 4], [0, 5], [0, 6], [0, 7]] }, { t: "o", c: [[4, 0], [5, 0], [4, 1], [5, 1]] }, { t: "o", c: [[0, 8], [1, 8], [0, 9], [1, 9]] }, { t: "t", c: [[7, 0], [8, 0], [9, 0], [8, 1]] }, { t: "t", c: [[5, 3], [5, 4], [6, 4], [5, 5]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "s", c: [[5, 2], [6, 2], [6, 3], [7, 3]] }, { t: "z", c: [[6, 0], [6, 1], [7, 1], [7, 2]] }, { t: "z", c: [[3, 5], [4, 5], [2, 6], [3, 6]] }, { t: "j", c: [[1, 0], [1, 1], [1, 2], [2, 2]] }, { t: "j", c: [[9, 3], [7, 4], [8, 4], [9, 4]] }, { t: "l", c: [[4, 2], [4, 3], [3, 4], [4, 4]] }, { t: "l", c: [[4, 6], [5, 6], [4, 7], [4, 8]] }], then: ["tspin2", "tspin2"] }, { name: "T-Spin Triple Setups", en: "T-Spin Triple Setups / Setups involving T-Spin Triples", ja: false, rows: [538, 1019, 1009, 24, 8, 8], empty: [0, 4, 14, 0, 0, 0], book: [{ t: "i", c: [[6, 2], [7, 2], [8, 2], [9, 2]] }, { t: "o", c: [[3, 0], [4, 0], [3, 1], [4, 1]] }, { t: "s", c: [[1, 0], [0, 1], [1, 1], [0, 2]] }, { t: "z", c: [[5, 1], [6, 1], [4, 2], [5, 2]] }, { t: "j", c: [[9, 0], [7, 1], [8, 1], [9, 1]] }, { t: "l", c: [[3, 3], [4, 3], [3, 4], [3, 5]] }], then: ["tspin2"] }, { name: "T-Spin Triple Setups \u305D\u306E2", en: "T-Spin Triple Setups / Looping Setups", ja: false, rows: [1019, 1009, 889, 32], empty: [4, 14, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "s", c: [[6, 1], [5, 2], [6, 2], [5, 3]] }, { t: "z", c: [[4, 1], [5, 1], [3, 2], [4, 2]] }, { t: "j", c: [[7, 0], [8, 0], [9, 0], [7, 1]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "\u958B\u5E55TSD \u305D\u306E2", en: "TKI 3 Opening / Regular TKI 3", ja: true, rows: [1019, 1009, 857, 512, 512], empty: [4, 14, 0, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "s", c: [[7, 0], [6, 1], [7, 1], [6, 2]] }, { t: "z", c: [[4, 1], [5, 1], [3, 2], [4, 2]] }, { t: "j", c: [[8, 2], [9, 2], [9, 3], [9, 4]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "\u958B\u5E55TSD \u305D\u306E3", en: "TKI 3 Opening / Early J setup", ja: true, rows: [1019, 1009, 505, 8], empty: [4, 14, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[5, 1], [6, 1], [5, 2], [6, 2]] }, { t: "s", c: [[4, 1], [3, 2], [4, 2], [3, 3]] }, { t: "z", c: [[8, 1], [9, 1], [7, 2], [8, 2]] }, { t: "j", c: [[7, 0], [8, 0], [9, 0], [7, 1]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "\u958B\u5E55TSD\u30D1\u30D5\u30A7", en: "TKI 3 Perfect Clear / Fonzie variation", ja: true, rows: [1019, 1009, 985, 128], empty: [4, 14, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "s", c: [[7, 0], [6, 1], [7, 1], [6, 2]] }, { t: "z", c: [[4, 1], [5, 1], [3, 2], [4, 2]] }, { t: "j", c: [[7, 2], [8, 2], [9, 2], [7, 3]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }], then: ["tspin2"] }, { name: "Trinity", en: "Trinity / Chopin Signature Trinity", ja: false, rows: [1019, 1019, 1009, 1011, 627, 567, 17, 25, 1, 1], empty: [0, 4, 14, 0, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "i", c: [[0, 6], [0, 7], [0, 8], [0, 9]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "t", c: [[3, 1], [4, 1], [5, 1], [4, 2]] }, { t: "s", c: [[5, 2], [4, 3], [5, 3], [4, 4]] }, { t: "s", c: [[6, 3], [5, 4], [6, 4], [5, 5]] }, { t: "z", c: [[6, 1], [6, 2], [7, 2], [7, 3]] }, { t: "z", c: [[0, 2], [0, 3], [1, 3], [1, 4]] }, { t: "j", c: [[7, 0], [8, 0], [9, 0], [7, 1]] }, { t: "j", c: [[8, 3], [9, 3], [9, 4], [9, 5]] }, { t: "l", c: [[0, 4], [0, 5], [1, 5], [2, 5]] }, { t: "l", c: [[4, 5], [4, 6], [3, 7], [4, 7]] }], then: ["tspin2", "tspin2"] }, { name: "Triple Triple PC", en: "Triple Triple PC / Build Order", ja: false, rows: [1015, 959, 927, 959, 899, 961, 897, 896], empty: [0, 64, 96, 64, 0, 0, 0, 0], book: [{ t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "o", c: [[7, 2], [8, 2], [7, 3], [8, 3]] }, { t: "o", c: [[7, 6], [8, 6], [7, 7], [8, 7]] }, { t: "t", c: [[4, 0], [3, 1], [4, 1], [4, 2]] }, { t: "s", c: [[2, 0], [1, 1], [2, 1], [1, 2]] }, { t: "s", c: [[2, 2], [1, 3], [2, 3], [1, 4]] }, { t: "z", c: [[8, 0], [9, 0], [7, 1], [8, 1]] }, { t: "z", c: [[7, 4], [8, 4], [6, 5], [7, 5]] }, { t: "j", c: [[5, 0], [6, 0], [7, 0], [5, 1]] }, { t: "j", c: [[8, 5], [9, 5], [9, 6], [9, 7]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[3, 2], [3, 3], [4, 3], [5, 3]] }], then: ["tspin3"] }, { name: "\u4FE1\u7528\u53EF\u80FDDT", en: "Trustworthy DT / First Bag", ja: true, rows: [895, 575, 635, 16], empty: [128, 448, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[0, 1], [1, 1], [0, 2], [1, 2]] }, { t: "s", c: [[4, 1], [5, 1], [5, 2], [6, 2]] }, { t: "z", c: [[3, 1], [3, 2], [4, 2], [4, 3]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "l", c: [[0, 0], [1, 0], [2, 0], [2, 1]] }], then: ["tspin2"] }, { name: "91DT", en: "Trustworthy DT / 91DT", ja: true, rows: [991, 911, 971, 256], empty: [32, 112, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "s", c: [[9, 1], [8, 2], [9, 2], [8, 3]] }, { t: "z", c: [[7, 1], [8, 1], [6, 2], [7, 2]] }, { t: "j", c: [[0, 0], [0, 1], [0, 2], [1, 2]] }, { t: "l", c: [[3, 0], [4, 0], [3, 1], [3, 2]] }], then: ["tspin2"] }, { name: "UT Cannon", en: "UT Cannon / Bag 2", ja: false, rows: [495, 271, 399, 967, 1007, 15, 31, 7, 7, 2, 2], empty: [0, 0, 0, 56, 16, 0, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[5, 0], [6, 0], [7, 0], [8, 0]] }, { t: "i", c: [[0, 5], [0, 6], [0, 7], [0, 8]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[1, 6], [2, 6], [1, 7], [2, 7]] }, { t: "t", c: [[8, 1], [7, 2], [8, 2], [8, 3]] }, { t: "s", c: [[1, 3], [2, 3], [2, 4], [3, 4]] }, { t: "s", c: [[2, 5], [3, 5], [3, 6], [4, 6]] }, { t: "z", c: [[0, 3], [0, 4], [1, 4], [1, 5]] }, { t: "z", c: [[6, 3], [7, 3], [5, 4], [6, 4]] }, { t: "j", c: [[0, 0], [0, 1], [0, 2], [1, 2]] }, { t: "j", c: [[9, 3], [7, 4], [8, 4], [9, 4]] }, { t: "l", c: [[3, 0], [3, 1], [2, 2], [3, 2]] }, { t: "l", c: [[1, 8], [2, 8], [1, 9], [1, 10]] }], then: ["tspin2"] }, { name: "Upside Down Table", en: "Upside Down Table / 2nd Bag // [[T-Spin Double]]", ja: false, rows: [911, 911, 911, 967, 1007, 911, 927], empty: [0, 0, 0, 56, 16, 0, 0], book: [{ t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "i", c: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[8, 5], [9, 5], [8, 6], [9, 6]] }, { t: "t", c: [[7, 0], [8, 0], [9, 0], [8, 1]] }, { t: "s", c: [[1, 3], [2, 3], [2, 4], [3, 4]] }, { t: "s", c: [[2, 5], [3, 5], [3, 6], [4, 6]] }, { t: "z", c: [[7, 1], [7, 2], [8, 2], [8, 3]] }, { t: "z", c: [[6, 3], [7, 3], [5, 4], [6, 4]] }, { t: "j", c: [[0, 0], [0, 1], [0, 2], [1, 2]] }, { t: "j", c: [[1, 4], [1, 5], [1, 6], [2, 6]] }, { t: "l", c: [[3, 0], [3, 1], [2, 2], [3, 2]] }, { t: "l", c: [[7, 4], [8, 4], [7, 5], [7, 6]] }], then: ["tspin2"] }, { name: "Veggie Cannon", en: "Veggie Cannon / Alternative 2nd Bags", ja: false, rows: [895, 895, 575, 831, 575, 63, 7, 7], empty: [0, 128, 448, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "i", c: [[0, 1], [0, 2], [0, 3], [0, 4]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[0, 5], [1, 5], [0, 6], [1, 6]] }, { t: "t", c: [[9, 2], [8, 3], [9, 3], [9, 4]] }, { t: "s", c: [[1, 4], [2, 4], [2, 5], [3, 5]] }, { t: "s", c: [[3, 4], [4, 4], [4, 5], [5, 5]] }, { t: "z", c: [[5, 1], [6, 1], [4, 2], [5, 2]] }, { t: "z", c: [[2, 2], [3, 2], [1, 3], [2, 3]] }, { t: "j", c: [[0, 0], [1, 0], [1, 1], [1, 2]] }, { t: "j", c: [[2, 6], [0, 7], [1, 7], [2, 7]] }, { t: "l", c: [[2, 0], [2, 1], [3, 1], [4, 1]] }, { t: "l", c: [[3, 3], [4, 3], [5, 3], [5, 4]] }], then: ["tspin2"] }, { name: "Volcano DT", en: "Volcano DT / Second to sixth bag", ja: false, rows: [991, 959, 959, 799, 919, 899, 771, 3], empty: [0, 0, 64, 224, 0, 0, 0, 0], book: [{ t: "i", c: [[8, 1], [8, 2], [8, 3], [8, 4]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "t", c: [[2, 0], [1, 1], [2, 1], [3, 1]] }, { t: "s", c: [[3, 0], [4, 0], [4, 1], [5, 1]] }, { t: "s", c: [[3, 2], [2, 3], [3, 3], [2, 4]] }, { t: "z", c: [[1, 2], [2, 2], [0, 3], [1, 3]] }, { t: "z", c: [[7, 4], [7, 5], [8, 5], [8, 6]] }, { t: "j", c: [[6, 0], [7, 0], [7, 1], [7, 2]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[4, 2], [5, 2], [4, 3], [4, 4]] }], then: ["tspin2"] }, { name: "Volcano DT \u305D\u306E2", en: "Volcano DT / Additional setups and continuations", ja: false, rows: [991, 959, 927, 959, 911, 719, 518], empty: [0, 64, 96, 64, 0, 0, 0], book: [{ t: "i", c: [[8, 1], [8, 2], [8, 3], [8, 4]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[2, 3], [3, 3], [2, 4], [3, 4]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "t", c: [[2, 0], [1, 1], [2, 1], [3, 1]] }, { t: "s", c: [[3, 0], [4, 0], [4, 1], [5, 1]] }, { t: "s", c: [[3, 2], [4, 2], [4, 3], [5, 3]] }, { t: "z", c: [[1, 2], [2, 2], [0, 3], [1, 3]] }, { t: "z", c: [[2, 5], [3, 5], [1, 6], [2, 6]] }, { t: "j", c: [[6, 0], [7, 0], [7, 1], [7, 2]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[7, 3], [7, 4], [6, 5], [7, 5]] }], then: ["tspin3", "tspin2"] }, { name: "WolfMoon Cannon", en: "WolfMoon Cannon / First Bag", ja: false, rows: [895, 831, 780, 776, 960], empty: [128, 192, 128, 0, 0], book: [{ t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "t", c: [[4, 0], [5, 0], [6, 0], [5, 1]] }, { t: "s", c: [[2, 0], [3, 0], [3, 1], [4, 1]] }, { t: "z", c: [[2, 1], [2, 2], [3, 2], [3, 3]] }, { t: "j", c: [[8, 3], [6, 4], [7, 4], [8, 4]] }, { t: "l", c: [[8, 0], [9, 0], [8, 1], [8, 2]] }], then: ["tspin2"] }, { name: "Yuchan Cannon", en: "Yuchan Cannon / Introduction", ja: false, rows: [1019, 1021, 1017, 1021, 1009, 499, 384, 128], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "o", c: [[7, 1], [8, 1], [7, 2], [8, 2]] }, { t: "o", c: [[5, 4], [6, 4], [5, 5], [6, 5]] }, { t: "t", c: [[5, 0], [4, 1], [5, 1], [5, 2]] }, { t: "s", c: [[8, 3], [7, 4], [8, 4], [7, 5]] }, { t: "s", c: [[8, 5], [7, 6], [8, 6], [7, 7]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[6, 1], [6, 2], [6, 3], [7, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[4, 3], [5, 3], [4, 4], [4, 5]] }], then: ["tspin3", "tspin2"] }, { name: "TKI\u7A4D\u307F \u305D\u306E2", en: "C-Spin", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 563, 515, 6], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "o", c: [[4, 4], [5, 4], [4, 5], [5, 5]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [4, 1]] }, { t: "s", c: [[4, 0], [5, 0], [5, 1], [6, 1]] }, { t: "s", c: [[0, 6], [1, 6], [1, 7], [2, 7]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "z", c: [[5, 2], [6, 2], [4, 3], [5, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "j", c: [[8, 3], [6, 4], [7, 4], [8, 4]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[7, 1], [7, 2], [6, 3], [7, 3]] }], then: ["tspin3", "tspin2"] }, { name: "Claw Machine \u5225", en: "Claw Machine", ja: false, rows: [895, 991, 927, 735, 543, 571, 513, 769, 256], empty: [0, 32, 96, 32, 0, 0, 0, 0, 0], book: [{ t: "i", c: [[3, 2], [3, 3], [3, 4], [3, 5]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[0, 3], [1, 3], [0, 4], [1, 4]] }, { t: "t", c: [[4, 0], [3, 1], [4, 1], [4, 2]] }, { t: "s", c: [[5, 0], [6, 0], [6, 1], [7, 1]] }, { t: "s", c: [[9, 6], [8, 7], [9, 7], [8, 8]] }, { t: "z", c: [[2, 0], [3, 0], [1, 1], [2, 1]] }, { t: "z", c: [[7, 2], [8, 2], [6, 3], [7, 3]] }, { t: "j", c: [[1, 2], [2, 2], [2, 3], [2, 4]] }, { t: "j", c: [[4, 3], [4, 4], [4, 5], [5, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[0, 5], [1, 5], [0, 6], [0, 7]] }], then: ["tspin2"] }, { name: "KSD \u5225", en: "KSD", ja: false, rows: [1019, 1011, 986, 66, 6], empty: [4, 12, 4, 0, 0], book: [{ t: "i", c: [[3, 0], [4, 0], [5, 0], [6, 0]] }, { t: "o", c: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { t: "t", c: [[6, 1], [6, 2], [7, 2], [6, 3]] }, { t: "s", c: [[7, 1], [8, 1], [8, 2], [9, 2]] }, { t: "z", c: [[4, 1], [5, 1], [3, 2], [4, 2]] }, { t: "j", c: [[1, 2], [1, 3], [1, 4], [2, 4]] }, { t: "l", c: [[7, 0], [8, 0], [9, 0], [9, 1]] }], then: ["tspin2"] }, { name: "Lime Stacking \u5225", en: "Lime Stacking", ja: false, rows: [1019, 1021, 1017, 1021, 993, 899, 195, 3], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[8, 2], [8, 3], [8, 4], [8, 5]] }, { t: "i", c: [[9, 2], [9, 3], [9, 4], [9, 5]] }, { t: "o", c: [[8, 0], [9, 0], [8, 1], [9, 1]] }, { t: "o", c: [[0, 6], [1, 6], [0, 7], [1, 7]] }, { t: "t", c: [[5, 0], [4, 1], [5, 1], [6, 1]] }, { t: "s", c: [[5, 2], [6, 2], [6, 3], [7, 3]] }, { t: "s", c: [[4, 3], [5, 3], [5, 4], [6, 4]] }, { t: "z", c: [[3, 0], [4, 0], [2, 1], [3, 1]] }, { t: "z", c: [[3, 2], [4, 2], [2, 3], [3, 3]] }, { t: "j", c: [[6, 0], [7, 0], [7, 1], [7, 2]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[7, 4], [7, 5], [6, 6], [7, 6]] }], then: ["tspin3"] }, { name: "MKO\u7A4D\u307F", en: "MKO Stacking", ja: true, rows: [1015, 995, 1019, 1009, 963, 963], empty: [0, 0, 4, 14, 0, 0], book: [{ t: "i", c: [[9, 0], [9, 1], [9, 2], [9, 3]] }, { t: "i", c: [[6, 5], [7, 5], [8, 5], [9, 5]] }, { t: "o", c: [[7, 0], [8, 0], [7, 1], [8, 1]] }, { t: "o", c: [[0, 4], [1, 4], [0, 5], [1, 5]] }, { t: "s", c: [[1, 1], [0, 2], [1, 2], [0, 3]] }, { t: "s", c: [[3, 2], [4, 2], [4, 3], [5, 3]] }, { t: "z", c: [[5, 1], [5, 2], [6, 2], [6, 3]] }, { t: "j", c: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { t: "j", c: [[8, 2], [8, 3], [8, 4], [9, 4]] }, { t: "l", c: [[4, 0], [5, 0], [6, 0], [6, 1]] }, { t: "l", c: [[7, 2], [7, 3], [6, 4], [7, 4]] }], then: ["tspin2"] }, { name: "SBSD \u5225", en: "SBSD", ja: false, rows: [895, 575, 959, 799, 63, 63], empty: [0, 0, 64, 224, 0, 0], book: [{ t: "i", c: [[0, 0], [0, 1], [0, 2], [0, 3]] }, { t: "i", c: [[0, 5], [1, 5], [2, 5], [3, 5]] }, { t: "o", c: [[1, 0], [2, 0], [1, 1], [2, 1]] }, { t: "o", c: [[4, 4], [5, 4], [4, 5], [5, 5]] }, { t: "s", c: [[7, 2], [8, 2], [8, 3], [9, 3]] }, { t: "z", c: [[5, 0], [6, 0], [4, 1], [5, 1]] }, { t: "z", c: [[4, 2], [5, 2], [3, 3], [4, 3]] }, { t: "j", c: [[8, 0], [9, 0], [9, 1], [9, 2]] }, { t: "j", c: [[2, 2], [2, 3], [2, 4], [3, 4]] }, { t: "l", c: [[3, 0], [4, 0], [3, 1], [3, 2]] }, { t: "l", c: [[1, 2], [1, 3], [0, 4], [1, 4]] }], then: ["tspin2"] }, { name: "\u6717\u6708\u7A4D\u307F", en: "Rogetsu Stacking", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 819], empty: [0, 2, 6, 2, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 1], [9, 2], [9, 3], [9, 4]] }, { t: "o", c: [[6, 2], [7, 2], [6, 3], [7, 3]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [3, 2]] }, { t: "s", c: [[4, 0], [5, 0], [5, 1], [6, 1]] }, { t: "s", c: [[7, 4], [8, 4], [8, 5], [9, 5]] }, { t: "z", c: [[4, 1], [4, 2], [5, 2], [5, 3]] }, { t: "z", c: [[5, 4], [6, 4], [4, 5], [5, 5]] }, { t: "j", c: [[7, 1], [8, 1], [8, 2], [8, 3]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[2, 3], [3, 3], [4, 3], [4, 4]] }], then: ["tspin3", "tspin2"] }, { name: "\u6717\u6708\u7A4D\u307F \u305D\u306E2", en: "Rogetsu Stacking 2", ja: true, rows: [1019, 1021, 1017, 1021, 1009, 563, 512], empty: [0, 2, 6, 2, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 3], [9, 4], [9, 5], [9, 6]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "o", c: [[7, 3], [8, 3], [7, 4], [8, 4]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [3, 2]] }, { t: "s", c: [[4, 0], [5, 0], [5, 1], [6, 1]] }, { t: "s", c: [[7, 1], [6, 2], [7, 2], [6, 3]] }, { t: "z", c: [[4, 1], [4, 2], [5, 2], [5, 3]] }, { t: "z", c: [[5, 4], [6, 4], [4, 5], [5, 5]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[2, 3], [3, 3], [4, 3], [4, 4]] }], then: ["tspin3", "tspin2"] }, { name: "\u6717\u6708\u7A4D\u307F \u305D\u306E3", en: "Rogetsu Stacking 3", ja: true, rows: [1019, 1021, 1017, 1021, 753, 563, 512, 512], empty: [0, 2, 6, 2, 0, 0, 0, 0], book: [{ t: "i", c: [[6, 0], [7, 0], [8, 0], [9, 0]] }, { t: "i", c: [[9, 4], [9, 5], [9, 6], [9, 7]] }, { t: "o", c: [[8, 1], [9, 1], [8, 2], [9, 2]] }, { t: "t", c: [[3, 0], [2, 1], [3, 1], [3, 2]] }, { t: "s", c: [[4, 0], [5, 0], [5, 1], [6, 1]] }, { t: "s", c: [[7, 1], [6, 2], [7, 2], [6, 3]] }, { t: "z", c: [[4, 1], [4, 2], [5, 2], [5, 3]] }, { t: "z", c: [[5, 4], [6, 4], [4, 5], [5, 5]] }, { t: "j", c: [[0, 3], [0, 4], [0, 5], [1, 5]] }, { t: "j", c: [[7, 3], [8, 3], [9, 3], [7, 4]] }, { t: "l", c: [[0, 0], [1, 0], [0, 1], [0, 2]] }, { t: "l", c: [[2, 3], [3, 3], [4, 3], [4, 4]] }], then: ["tspin3"] }];
 
+  // ../tetrio-hub/tools/butter/pc-solver.js
+  var W = 10;
+  var H = 40;
+  var full = (1 << W) - 1;
+  function clearRows(rows) {
+    const out = rows.filter((m) => m !== full);
+    while (out.length < H) out.push(0);
+    return out;
+  }
+  function topOf(rows) {
+    for (let y = H - 1; y >= 0; y--) if (rows[y]) return y + 1;
+    return 0;
+  }
+  function cellCount(rows) {
+    let n = 0;
+    for (const m of rows) {
+      let v = m;
+      while (v) {
+        n += v & 1;
+        v >>= 1;
+      }
+    }
+    return n;
+  }
+  function regionsOk(rows, h) {
+    const seen = new Uint8Array(W * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) {
+      if (rows[y] >> x & 1 || seen[y * W + x]) continue;
+      let n = 0;
+      const st = [y * W + x];
+      seen[y * W + x] = 1;
+      while (st.length) {
+        const k = st.pop(), cx = k % W, cy = k / W | 0;
+        n++;
+        for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+          if (nx < 0 || nx >= W || ny < 0 || ny >= h) continue;
+          const kk = ny * W + nx;
+          if (seen[kk] || rows[ny] >> nx & 1) continue;
+          seen[kk] = 1;
+          st.push(kk);
+        }
+      }
+      if (n % 4) return false;
+    }
+    return true;
+  }
+  function solvePC(SP2, shapes2, boardRows, seq, hold, opts = {}) {
+    const maxH = opts.maxH || 6, budget = opts.budget || 3e4, maxPieces = opts.maxPieces || 11;
+    let rows = boardRows.slice(0, H);
+    while (rows.length < H) rows.push(0);
+    const top = topOf(rows), cells = cellCount(rows);
+    const targets = [];
+    for (let h = Math.max(1, top); h <= maxH; h++) if ((W * h - cells) % 4 === 0 && (W * h - cells) / 4 <= Math.min(maxPieces, seq.length + (hold ? 1 : 0))) targets.push(h);
+    if (!targets.length) return null;
+    let nodes = 0;
+    const dead = /* @__PURE__ */ new Set();
+    const placeAll = (rws, type, h) => {
+      const tf = new Array(H);
+      for (let y = 0; y < H; y++) tf[y] = rws[H - 1 - y];
+      const out = [];
+      for (const p of SP2.placements(tf, type, 4, 19, 8)) {
+        const cs = shapes2[type][p.r].map(([cx, cy]) => [p.x + cx, H - 1 - (p.y + cy)]);
+        if (cs.some(([, y]) => y >= h)) continue;
+        out.push(cs);
+      }
+      return out;
+    };
+    const dfs = (rws, h, i, hd, path) => {
+      if (++nodes > budget) return null;
+      if (h === 0) return path;
+      const k = rws.slice(0, h).join(",") + "|" + h + "|" + i + "|" + hd;
+      if (dead.has(k)) return null;
+      const opts2 = [];
+      if (i < seq.length) opts2.push([seq[i], false, i + 1, hd]);
+      if (hd && i < seq.length && hd !== seq[i]) opts2.push([hd, true, i + 1, seq[i]]);
+      if (!hd && i + 1 < seq.length && seq[i + 1] !== seq[i]) opts2.push([seq[i + 1], true, i + 2, seq[i]]);
+      for (const [t, usedHold, ni, nh] of opts2) {
+        for (const cs of placeAll(rws, t, h)) {
+          const nr = rws.slice();
+          for (const [x, y] of cs) nr[y] |= 1 << x;
+          let lines = 0;
+          for (let y = 0; y < h; y++) if (nr[y] === full) lines++;
+          const cr = lines ? clearRows(nr) : nr, nh2 = h - lines;
+          if (!regionsOk(cr, nh2)) continue;
+          const r = dfs(cr, nh2, ni, nh, path.concat([{ t, hold: usedHold, cells: cs }]));
+          if (r) return r;
+          if (nodes > budget) return null;
+        }
+      }
+      dead.add(k);
+      return null;
+    };
+    for (const target of targets) {
+      if (nodes > budget) break;
+      if (!regionsOk(rows, target)) continue;
+      dead.clear();
+      const r = dfs(rows, target, 0, hold || null, []);
+      if (r) return r;
+    }
+    return null;
+  }
+
   // ../tetrio-hub/tools/butter/standard-data.json
   var standard_data_default = { kind: "va-tree-player", v: 1, games: 0, pieces: 1961, skipped: 3, agree: { default: 0.574, fitted: 0.61 }, misdrop: { rate: 0, count: 0, byPiece: {}, dir: { left: 0, right: 0, rot: 0 } }, beta: 4e-3, openers: [{ rows: [1019, 1017, 57, 56], empty: [0, 0, 0, 0, 0, 0, 0], n: 2, seen: 2, then: ["tspin3", "tspin2"], then2: {}, mirror: false }], mids: { "stick spin 3\u5DE1\u76EE 4": 57, "\u30A2\u30EB\u30D0\u30C8\u30ED\u30B9SP Bag 4+ 2": 54, "\u30A2\u30EB\u30D0\u30C8\u30ED\u30B9SP Bag 4+ 3": 52, "stick spin 3\u5DE1\u76EE 9": 47, "stick spin 3\u5DE1\u76EE 20": 45, "TPC %T-01 mL TPC(100%) 4": 34, "stick spin 3\u5DE1\u76EE 18": 29, "stick spin 3\u5DE1\u76EE 11": 25, "stick spin 3\u5DE1\u76EE 24": 24, "TPC %T-01 mL TPC(100%) 5": 20, "TD Perfect Clear 3": 15, "stick spin 3\u5DE1\u76EE 6": 14, "MKO\u7A4D\u307F 8-height PC 2": 12, "stick spin 3\u5DE1\u76EE 23": 8, "stick spin 3\u5DE1\u76EE 7": 8, "stick spin 3\u5DE1\u76EE 28": 6, "stick spin 3\u5DE1\u76EE 33": 5, "stick spin 3\u5DE1\u76EE 8": 5, "stick spin 3\u5DE1\u76EE 13": 5, "\u958B\u5E55TSD 6-height PC 9": 5, "stick spin 3\u5DE1\u76EE 26": 5, "stick spin 3\u5DE1\u76EE 12": 5, "stick spin 3\u5DE1\u76EE 16": 4, "stick spin 3\u5DE1\u76EE 17": 3, "stick spin 3\u5DE1\u76EE 22": 3, "\u793E\u755C\u30C8\u30EC\u30A4\u30F3 Shachiku Train Chaining": 3, "LST\u7A4D\u307F \u30EC\u30D9\u30EB3\uFF1A\u305D\u306E\u4ED6\u306E\u7A4D\u307F\u65B9": 2, "stick spin 3\u5DE1\u76EE 27": 2, "stick spin 3\u5DE1\u76EE 32": 2, "stick spin 3\u5DE1\u76EE 15": 2 }, b2b: { chains: 11, peaks: [30, 60, 71, 71, 71, 74, 74, 97, 97, 117, 168], per300: 0.74 }, mix: 1, options: { tslot: [178.9, 241.4, 314.9, 218.5], wellColumn: [-208.6, -22.8, 20.3, -66.6, 0.5, 17.6, -58.7, 2.7, -204.1, -360.9], clear: [0, -742.2, -802.4, -627.3, -58.5], tspin: [0, 568, 1135.4, 1120.9], backToBack: 85, b2bStep: 20, bump: -26.8, bumpSq: -7.3, rowTrans: -7.8, height: -39.5, topHalf: -126.7, topQuarter: -415.8, cavity: -180.6, cavitySq: -2.9, overhang: -36.3, overhangSq: -3, covered: -16.8, coveredSq: -0.9, wellDepth: 46.4, b2bClear: 261.3, comboW: 180, allSpin: 353.5, spinKeep: 185.3, wastedT: -174.8, tMiniSolo: -183.2, renQuad: 160, digW: 45, b2bRoom: 3, digOnlySpecial: true, b2bCap: 1e9, tStack: -100, wastedI: -200, tMiniAny: -300, tMini2: true, renT: 150, renTPlain: -100, renHoldT: -200, coverGarb: -300, surgeKeep: 1, b2bBreak: 600, breakSafe: 15, breakRen: 4, renSwitch: 60, ban: [], kindBias: { tspin1: -16, tspin3: 18, tmini: -31, allSpin: 23, quad: 64, digQuad: -100, renQuad: -42 }, tank: false, digSpecial: 40, tplW: 30, tplDone: 300, tplOnly: ["stick spin 3\u5DE1\u76EE 4", "\u30A2\u30EB\u30D0\u30C8\u30ED\u30B9SP Bag 4+ 2", "\u30A2\u30EB\u30D0\u30C8\u30ED\u30B9SP Bag 4+ 3", "stick spin 3\u5DE1\u76EE 9", "stick spin 3\u5DE1\u76EE 20", "TPC %T-01 mL TPC(100%) 4", "stick spin 3\u5DE1\u76EE 18", "stick spin 3\u5DE1\u76EE 11", "stick spin 3\u5DE1\u76EE 24", "TPC %T-01 mL TPC(100%) 5", "TD Perfect Clear 3", "stick spin 3\u5DE1\u76EE 6", "MKO\u7A4D\u307F 8-height PC 2", "stick spin 3\u5DE1\u76EE 23", "stick spin 3\u5DE1\u76EE 7", "stick spin 3\u5DE1\u76EE 28", "stick spin 3\u5DE1\u76EE 33", "stick spin 3\u5DE1\u76EE 8", "stick spin 3\u5DE1\u76EE 13", "\u958B\u5E55TSD 6-height PC 9", "stick spin 3\u5DE1\u76EE 26", "stick spin 3\u5DE1\u76EE 12", "stick spin 3\u5DE1\u76EE 16", "stick spin 3\u5DE1\u76EE 17", "stick spin 3\u5DE1\u76EE 22", "\u793E\u755C\u30C8\u30EC\u30A4\u30F3 Shachiku Train Chaining", "LST\u7A4D\u307F \u30EC\u30D9\u30EB3\uFF1A\u305D\u306E\u4ED6\u306E\u7A4D\u307F\u65B9", "stick spin 3\u5DE1\u76EE 27", "stick spin 3\u5DE1\u76EE 32", "stick spin 3\u5DE1\u76EE 15"] }, tank: { take: 0, cancel: 0, share: 0 }, kinds: { tspin1: { possible: 199, butter: 13, player: 22 }, tspin2: { possible: 195, butter: 193, player: 186 }, tspin3: { possible: 5, butter: 5, player: 5 }, tmini: { possible: 216, butter: 7, player: 5 }, allSpin: { possible: 246, butter: 166, player: 124 }, quad: { possible: 70, butter: 68, player: 44 }, digQuad: { possible: 0, butter: 0, player: 0 }, renQuad: { possible: 0, butter: 0, player: 0 } }, templateFrom: "aotaku", standard: true };
 
   // ../tetrio-hub/tools/butter/package-entry.js
+  var BAN = /ゴッドスピン|godspin|overfuture|オーバーフューチャー|11分の1|compromise cannon|5% cannon|claw machine|number one|upside down table|swanboat/i;
+  var kindOf = (o) => {
+    const txt = (o.name || "") + " " + (o.en || "");
+    if (BAN.test(txt)) return null;
+    if (/PC|パフェ|perfect clear/i.test(txt)) return "pc";
+    return (o.then || []).some((k) => k === "tspin2" || k === "tspin3") ? "t" : null;
+  };
   var MIDS = mids_default.concat(hd_mids_default);
   var shapes = {};
   for (const t of Object.keys(shapes_default)) shapes[t] = shapes_default[t].map((r) => r.map(([x, y]) => [x, y]));
   var c = [[0, 0, 0, 3], [2, 0, 0, 1], [2, 2, 1, 2], [0, 2, 2, 3]];
   var TABLES = { shapes, kicks: kicks_srsplus_default.kicks, ikicks: kicks_srsplus_default.i_kicks || kicks_srsplus_default.kicks, corner: [c, c, c, c] };
-  var W = 10;
+  var W2 = 10;
   var EMBED = typeof __VA_TREE_EMBED__ !== "undefined" ? __VA_TREE_EMBED__ : null;
   var dataOf = (files) => {
     if (EMBED && EMBED.data) return EMBED.data;
@@ -2981,7 +3091,7 @@
   var V2 = { b2bRoom: 3, digOnlySpecial: true, b2bBreak: 600, breakSafe: 15, breakRen: 4, renSwitch: 60, tankMin: 3, tankNeed: true, cancelSpin: 60, digSpecial: 40, surgeKeep: 1, b2bCap: 1e9, spinLink: 200, tssNoDig: -60, tMiniAny: -300, spinSlot: [0, 120, 180, 220], tStack: -100, wastedI: -200, tMini2: true, renT: 150, renTPlain: -100, renHoldT: -200, coverGarb: -300 };
   var V3 = { ...V2, tplW: 30, tplDone: 300, tplMin: 0.7 };
   var VARIANTS = EMBED ? [[EMBED.id, EMBED.label, {}, true]] : [["va-tree", "Butter v1", {}, false], ["va-tree-v2", "Butter v2", V2, false], ["va-tree-v3", "Butter v3", V3, true]];
-  if (import_ai_tree_planner.default.setTemplates) import_ai_tree_planner.default.setTemplates(MIDS);
+  if (import_ai_tree_planner.default.setTemplates) import_ai_tree_planner.default.setTemplates(MIDS.filter((m) => !BAN.test(m[0])));
   for (const [ID, LABEL, EXTRA, TPLS] of VARIANTS) LocalExternalAI.register({
     id: ID,
     label: LABEL,
@@ -2996,13 +3106,13 @@
       } else if (!EMBED) delete opts.tplOnly;
       const rev = (m) => {
         let r = 0;
-        for (let x = 0; x < W; x++) if (m >> x & 1) r |= 1 << W - 1 - x;
+        for (let x = 0; x < W2; x++) if (m >> x & 1) r |= 1 << W2 - 1 - x;
         return r;
       };
-      const PM = { l: "j", j: "l", s: "z", z: "s" }, revBook = (b) => b && b.map((q) => ({ t: PM[q.t] || q.t, c: q.c.map(([x, k]) => [W - 1 - x, k]) }));
+      const PM = { l: "j", j: "l", s: "z", z: "s" }, revBook = (b) => b && b.map((q) => ({ t: PM[q.t] || q.t, c: q.c.map(([x, k]) => [W2 - 1 - x, k]) }));
       const openers = TPLS && data && data.openers ? data.openers.flatMap((o) => o.mirror ? [o, { ...o, rows: o.rows.map(rev), empty: (o.empty || []).map(rev), book: revBook(o.book) }] : [o]) : null;
       const like = data ? { openers, pickBeta: data.beta || 0, misdrop: 0 } : {};
-      let live = false, lastCells = -1, ready = null, follow = null, keepTpl = null, v3open = null, fireLeft = 0, v3moves = null;
+      let live = false, lastCells = -1, ready = null, follow = null, keepTpl = null, v3open = null, fireLeft = 0, v3moves = null, pcChase = false, pcMoves = null, pcFrom = null, badOpen = /* @__PURE__ */ new Set();
       const bottomHoles = (o) => {
         const R = o.rows, E = o.empty || [];
         let h = 0;
@@ -3015,17 +3125,17 @@
         }
         return h;
       };
-      const V3LIB = TPLS && !EMBED ? opener_lib_default.filter((o) => bottomHoles(o) < 4).flatMap((o) => [{ ...o, mirror: false }, { ...o, name: o.name + " (\u53CD\u8EE2)", mirror: false, rows: o.rows.map(rev), empty: (o.empty || []).map(rev), book: revBook(o.book) }]) : null;
+      const V3LIB = TPLS && !EMBED ? opener_lib_default.filter((o) => bottomHoles(o) < 4 && kindOf(o)).flatMap((o) => [{ ...o, mirror: false }, { ...o, name: o.name + " (\u53CD\u8EE2)", mirror: false, rows: o.rows.map(rev), empty: (o.empty || []).map(rev), book: revBook(o.book) }]) : null;
       const pickOpener = (input) => {
         const seq = [input.current, ...input.queue || []].filter(Boolean), tried = /* @__PURE__ */ new Set(), all = V3LIB.slice().sort(() => Math.random() - 0.5);
         const short = input.opponent ? all.filter((o) => (o.book || []).length <= 9) : [], order = short.concat(all);
         for (const strict of [true, false]) {
           tried.clear();
           for (const o of order) {
-            if (tried.has(o.name)) continue;
+            if (tried.has(o.name) || badOpen.has(o.name)) continue;
             tried.add(o.name);
             try {
-              if (import_quiz_core.default.canBuild(o, seq, input.hold, strict)) return { rows: o.rows, empty: o.empty, book: o.book, then: o.then, then2: {}, n: 1, name: o.name };
+              if (import_quiz_core.default.canBuild(o, seq, input.hold, strict)) return { rows: o.rows, empty: o.empty, book: o.book, then: o.then, then2: {}, n: 1, name: o.name, pc: kindOf(o) === "pc" };
             } catch {
             }
           }
@@ -3036,21 +3146,21 @@
       return {
         begin(input) {
           import_ai_spin_planner.default.setTables(TABLES);
-          const H = Math.max(40, (input.board || []).length);
+          const H2 = Math.max(40, (input.board || []).length);
           const BW = Math.max(2, Math.min(30, Number(input.width) || 10));
           const board = [];
-          for (let y = 0; y < H; y++) {
-            const row = input.board[H - 1 - y] || [];
+          for (let y = 0; y < H2; y++) {
+            const row = input.board[H2 - 1 - y] || [];
             board.push(Array.from({ length: BW }, (_, x) => row[x] ? "x" : null));
           }
           let solid = 0;
-          while (solid < H - 1 && board[H - 1].every(Boolean)) {
+          while (solid < H2 - 1 && board[H2 - 1].every(Boolean)) {
             board.pop();
             board.unshift(Array(BW).fill(null));
             solid++;
           }
           let g = 0;
-          for (let y = H - 1; y >= 0; y--) {
+          for (let y = H2 - 1; y >= 0; y--) {
             const n = board[y].filter(Boolean).length;
             if (n === BW - 1) g++;
             else break;
@@ -3083,8 +3193,8 @@
           let tplDanger = false;
           if (V3LIB && inc > 0) {
             let top = 0;
-            for (let y = 0; y < H; y++) if (board[y].some(Boolean)) {
-              top = H - y;
+            for (let y = 0; y < H2; y++) if (board[y].some(Boolean)) {
+              top = H2 - y;
               break;
             }
             if (top + inc >= (Number(globalThis.__V3TH) || 8)) {
@@ -3097,7 +3207,48 @@
             }
           }
           let fixed = null;
-          if (V3LIB && !input.human && (v3open || fireLeft > 0)) {
+          {
+            const pcHigh = Number(input.rules && input.rules.pcAttack) >= 10;
+            let top = 0;
+            for (let y = 0; y < H2; y++) if (board[y].some(Boolean)) {
+              top = H2 - y;
+              break;
+            }
+            if (top > 8) pcChase = false;
+            if (V3LIB && !input.human && !tplDanger && (pcHigh || pcChase) && fireLeft === 0 && top <= 6) {
+              const known = [input.current, ...input.queue || []].filter(Boolean).map((t) => String(t).toLowerCase()), bb = board.map((r) => r.map(Boolean)).reverse();
+              const free = (m) => m.cells.every(([x, y]) => !bb[y] || !bb[y][x]);
+              let mv = null;
+              if (pcMoves && pcMoves.length) {
+                const m0 = pcMoves[0], inHand = m0.hold ? String(input.hold || (input.queue || [])[0] || "").toLowerCase() : String(input.current).toLowerCase();
+                if (inHand === m0.t && free(m0)) mv = pcMoves.shift();
+                else pcMoves = null;
+              }
+              if (!mv) {
+                try {
+                  const rows = bb.map((r2) => r2.reduce((m, c2, x) => c2 ? m | 1 << x : m, 0));
+                  import_ai_spin_planner.default.setTables(TABLES);
+                  const r = solvePC(import_ai_spin_planner.default, TABLES.shapes, rows, known, input.hold ? String(input.hold).toLowerCase() : null, { maxH: 6, budget: Number(globalThis.__PCBUDGET) || 3e4 });
+                  if (r && r.length) {
+                    pcMoves = r;
+                    mv = pcMoves.shift();
+                    pcFrom = pcHigh ? "PC\u30EB\u30FC\u30D7" : "PC\u7DE0\u3081";
+                  }
+                } catch {
+                }
+              }
+              if (mv) {
+                fixed = { piece: mv.t, usedHold: mv.hold, cells: mv.cells.map(([x, y]) => [x, y + solid]), tpl: pcFrom };
+                if (!pcMoves.length) {
+                  pcMoves = null;
+                  pcChase = false;
+                }
+                v3open = null;
+                v3moves = null;
+              }
+            } else pcMoves = null;
+          }
+          if (!fixed && V3LIB && !input.human && (v3open || fireLeft > 0)) {
             const known = [input.current, ...input.queue || []].filter(Boolean), bb = board.map((r) => r.map(Boolean)).reverse();
             let mv = null;
             if (v3open && v3moves && v3moves.length) {
@@ -3122,11 +3273,36 @@
               }
             }
             if (mv) {
+              let ok = false;
+              try {
+                import_ai_spin_planner.default.setTables(TABLES);
+                const tf = board.map((r) => r.reduce((m, c2, x) => c2 ? m | 1 << x : m, 0)), want = mv.cells.map(([x, y]) => x + "," + (H2 - 1 - y)).sort().join(" ");
+                ok = import_ai_spin_planner.default.placements(tf, mv.t, 4, 19, 8).some((q) => TABLES.shapes[mv.t][q.r].map(([cx, cy]) => q.x + cx + "," + (q.y + cy)).sort().join(" ") === want);
+              } catch {
+                ok = true;
+              }
+              if (!ok) {
+                if (globalThis.__V3DBG) console.log("v3 move not reachable", v3open && v3open.name);
+                if (v3open) badOpen.add(v3open.name);
+                v3open = null;
+                v3moves = null;
+                mv = null;
+                fireLeft = 0;
+              }
+            }
+            if (mv && v3open && !mv.spin && mv.cells.some(([, y]) => y >= v3open.rows.length)) {
+              if (globalThis.__V3DBG) console.log("v3 opener above its rows", v3open.name);
+              v3open = null;
+              v3moves = null;
+              mv = null;
+            }
+            if (mv) {
               const name = v3open ? v3open.name : null;
               fixed = { piece: mv.t, usedHold: mv.hold, cells: mv.cells.map(([x, y]) => [x, y + solid]), tpl: "\u958B\u5E55: " + (name || "\u6483\u3061\u5207\u308A") };
               if (mv.spin) {
                 if (v3open) {
                   fireLeft = Math.max(0, (v3open.then || []).length - 1);
+                  if (v3open.pc) pcChase = true;
                   v3open = null;
                 } else fireLeft = Math.max(0, fireLeft - 1);
               }
@@ -3143,7 +3319,7 @@
           );
           const conv = (p) => {
             if (!p) return null;
-            const cells = TABLES.shapes[p.type][p.r].map(([cx, cy]) => [p.x + cx, H - 1 - (p.y + cy) + solid]);
+            const cells = TABLES.shapes[p.type][p.r].map(([cx, cy]) => [p.x + cx, H2 - 1 - (p.y + cy) + solid]);
             return { piece: p.type, usedHold: !!p.hold, cells };
           };
           let spent = 0;

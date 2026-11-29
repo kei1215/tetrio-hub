@@ -440,6 +440,10 @@
    for(let y=0;y<H;y++){let m=0;for(let x=0;x<W;x++)if(state.board[y][x]!==null&&state.board[y][x]!==undefined)m|=1<<x;rows[y]=m}
    const key=c=>c.map(([x,y])=>x+','+y).sort().join(';'),want=key(cells),sh=tables.shapes[type];
    for(const p of placements(rows,type))if(key(sh[p.r].map(([cx,cy])=>[p.x+cx,p.y+cy]))===want)return {x:p.x,y:p.y,r:p.r,spin:p.spin,type};
+   // v5.28 (user 2026-11-29 TTRM 7-4: 負けの原因が置きミス): an outside AI's tuck can need more than 3 keys after landing
+   // (Butter v3 opener: Z slid under an L, 5 keys). Not matched here, it was asked 3 more times and then hard dropped where
+   // it spawned (a floating piece, holes). The game's own move search goes up to 8-10 keys, so look that far here too.
+   for(const p of placements(rows,type,4,19,8))if(key(sh[p.r].map(([cx,cy])=>[p.x+cx,p.y+cy]))===want)return {x:p.x,y:p.y,r:p.r,spin:p.spin,type};
    return null;
   }finally{mode=prev}
  }
