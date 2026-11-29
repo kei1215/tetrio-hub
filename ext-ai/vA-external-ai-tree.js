@@ -2979,7 +2979,7 @@
     return EMBED ? null : standard_data_default;
   };
   var V2 = { b2bRoom: 3, digOnlySpecial: true, b2bBreak: 600, breakSafe: 15, breakRen: 4, renSwitch: 60, tankMin: 3, tankNeed: true, cancelSpin: 60, digSpecial: 40, surgeKeep: 1, b2bCap: 1e9, spinLink: 200, tssNoDig: -60, tMiniAny: -300, spinSlot: [0, 120, 180, 220], tStack: -100, wastedI: -200, tMini2: true, renT: 150, renTPlain: -100, renHoldT: -200, coverGarb: -300 };
-  var V3 = { ...V2, tplW: 30, tplDone: 300 };
+  var V3 = { ...V2, tplW: 30, tplDone: 300, tplMin: 0.7 };
   var VARIANTS = EMBED ? [[EMBED.id, EMBED.label, {}, true]] : [["va-tree", "Butter v1", {}, false], ["va-tree-v2", "Butter v2", V2, false], ["va-tree-v3", "Butter v3", V3, true]];
   if (import_ai_tree_planner.default.setTemplates) import_ai_tree_planner.default.setTemplates(MIDS);
   for (const [ID, LABEL, EXTRA, TPLS] of VARIANTS) LocalExternalAI.register({
