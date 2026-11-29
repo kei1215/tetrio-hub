@@ -3417,6 +3417,58 @@ button:hover{background:#26313b}input[type=number]{width:64px}#state{font-weight
   var V3 = { ...V2, tplW: 30, tplDone: 300, tplMin: 0.7 };
   var VARIANTS = EMBED ? [[EMBED.id, EMBED.label, {}, true]] : [["va-tree", "Butter v1", {}, false], ["va-tree-v2", "Butter v2", V2, false], ["va-tree-v3", "Butter v3", V3, true]];
   if (import_ai_tree_planner.default.setTemplates) import_ai_tree_planner.default.setTemplates(MIDS.filter((m) => !BAN.test(m[0])));
+  var MIDBOOKS = (() => {
+    const out = [];
+    for (const [name, s] of MIDS) {
+      if (BAN.test(name)) continue;
+      const r0 = String(s).split("/");
+      if (r0.some((r) => r.length !== 10)) continue;
+      for (const rr of [r0, r0.map((r) => r.split("").reverse().join(""))]) {
+        const mir = rr !== r0, h = rr.length, ch = (x, y) => y >= 0 && y < h && x >= 0 && x < 10 ? rr[h - 1 - y][x] : "#";
+        const PMIR = { L: "J", J: "L", S: "Z", Z: "S" }, kind = (c2) => mir ? PMIR[c2] || c2 : c2;
+        const slot = [], base = [], seen = /* @__PURE__ */ new Set(), groups = [];
+        let bad = false;
+        for (let y = 0; y < h && !bad; y++) for (let x = 0; x < 10; x++) {
+          const c2 = ch(x, y);
+          if (c2 === "T") slot.push([x, y]);
+          else if (c2 === "#" || c2 === "X") base.push([x, y]);
+          else if ("IJLOSZ".includes(c2) && !seen.has(x + "," + y)) {
+            const g = [], st = [[x, y]];
+            seen.add(x + "," + y);
+            while (st.length) {
+              const [a, b] = st.pop();
+              g.push([a, b]);
+              for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const k = a + dx + "," + (b + dy);
+                if (!seen.has(k) && ch(a + dx, b + dy) === c2) {
+                  seen.add(k);
+                  st.push([a + dx, b + dy]);
+                }
+              }
+            }
+            if (g.length !== 4) {
+              bad = true;
+              break;
+            }
+            groups.push({ t: kind(c2).toLowerCase(), c: g });
+          }
+        }
+        if (bad || !slot.length) continue;
+        const free = /* @__PURE__ */ new Set();
+        for (const [x, y] of slot) free.add(x + "," + y);
+        for (const [x, y] of slot) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (ch(x + dx, y + dy) === ".") free.add(x + dx + "," + (y + dy));
+        let lines = 0;
+        for (const y of new Set(slot.map((c2) => c2[1]))) {
+          let full2 = true;
+          for (let x = 0; x < 10; x++) if (ch(x, y) === ".") full2 = false;
+          if (full2) lines++;
+        }
+        if (lines / Math.max(1, Math.round(slot.length / 4)) < 2) continue;
+        out.push({ name: name + (mir ? " (\u53CD\u8EE2)" : ""), h, groups, base, slot, free: [...free].map((k) => k.split(",").map(Number)), lines });
+      }
+    }
+    return out;
+  })();
   for (const [ID, LABEL, EXTRA, TPLS] of VARIANTS) LocalExternalAI.register({
     id: ID,
     label: LABEL,
@@ -3438,7 +3490,7 @@ button:hover{background:#26313b}input[type=number]{width:64px}#state{font-weight
       const PM = { l: "j", j: "l", s: "z", z: "s" }, revBook = (b) => b && b.map((q) => ({ t: PM[q.t] || q.t, c: q.c.map(([x, k]) => [W2 - 1 - x, k]) }));
       const openers = TPLS && data && data.openers ? data.openers.flatMap((o) => o.mirror ? [o, { ...o, rows: o.rows.map(rev), empty: (o.empty || []).map(rev), book: revBook(o.book) }] : [o]) : null;
       const like = data ? { openers, pickBeta: data.beta || 0, misdrop: 0 } : {};
-      let live = false, lastCells = -1, ready = null, follow = null, keepTpl = null, v3open = null, fireLeft = 0, v3moves = null, pcChase = false, pcMoves = null, pcFrom = null, badOpen = /* @__PURE__ */ new Set();
+      let midKeep = null, live = false, lastCells = -1, ready = null, follow = null, keepTpl = null, v3open = null, fireLeft = 0, v3moves = null, pcChase = false, pcMoves = null, pcFrom = null, badOpen = /* @__PURE__ */ new Set();
       const bottomHoles = (o) => {
         const R = o.rows, E = o.empty || [];
         let h = 0;
@@ -3574,6 +3626,57 @@ button:hover{background:#26313b}input[type=number]{width:64px}#state{font-weight
               }
             } else pcMoves = null;
           }
+          if (!fixed && (V3LIB || TPLS && opts.tplOnly && opts.tplOnly.length) && !input.human && !tplDanger && !v3open && fireLeft === 0 && !pcChase && MIDBOOKS.length && !globalThis.__noMidTpl) {
+            const bb = board.map((r) => r.map(Boolean)).reverse(), at = (x, y) => y < 0 ? true : !!(bb[y] && bb[y][x]);
+            let top = 0;
+            for (let y = 0; y < bb.length; y++) if (bb[y].some(Boolean)) top = y + 1;
+            if (top > 0 && top <= 12) {
+              const known = [input.current, ...input.queue || []].filter(Boolean), cand = [];
+              const onlyMid = opts.tplOnly ? new Set(opts.tplOnly) : null;
+              for (const t of MIDBOOKS) if (!onlyMid || onlyMid.has(t.name.replace(/ \(反転\)$/, ""))) for (let oy = 0; oy <= top && oy + t.h <= 14; oy++) {
+                if (badOpen.has("\u9014\u4E2D: " + t.name)) break;
+                if (t.free.some(([x, y]) => at(x, oy + y)) || t.base.some(([x, y]) => !at(x, oy + y))) continue;
+                let have = t.base.length, n = t.base.length, ok = true;
+                const miss = [];
+                for (const g2 of t.groups) {
+                  const k = g2.c.filter(([x, y]) => at(x, oy + y)).length;
+                  if (k === 4) have += 4;
+                  else if (k === 0) miss.push(g2);
+                  else {
+                    ok = false;
+                    break;
+                  }
+                  n += 4;
+                }
+                if (!ok || !miss.length || miss.length > Math.min(known.length - 1, Number(globalThis.__MIDMISS) || 3) || have < n * (Number(globalThis.__MIDHAVE) || 0.7)) continue;
+                cand.push({ t, oy, miss, score: t.lines * 10 + have / n - miss.length * 0.01 });
+              }
+              cand.sort((a, b) => b.score - a.score);
+              const treeMode = globalThis.__MIDMODE !== "fixed";
+              if (treeMode && midKeep && cand.some((c2) => c2.t.name === midKeep)) cand.length = 0;
+              else if (treeMode) midKeep = null;
+              for (const c2 of cand.slice(0, 12)) {
+                const H22 = c2.oy + c2.t.h, empty = Array(H22).fill(0);
+                for (const [x, y] of c2.t.slot) empty[c2.oy + y] |= 1 << x;
+                const tpl = { rows: Array(Math.min(18, Math.max(H22 + 2, top + 4))).fill(0), empty, book: c2.miss.map((g2) => ({ t: g2.t, c: g2.c.map(([x, y]) => [x, y + c2.oy]) })), then: ["x"], name: "\u9014\u4E2D: " + c2.t.name, mid: true };
+                let r = null;
+                try {
+                  r = import_quiz_core.default.movesFrom(tpl, bb, known, input.hold);
+                } catch {
+                }
+                if (r && r.built && r.moves.some((m) => m.spin) && treeMode) {
+                  midKeep = c2.t.name;
+                  break;
+                }
+                if (r && r.built && r.moves.some((m) => m.spin)) {
+                  v3open = tpl;
+                  v3moves = r.moves;
+                  if (globalThis.__V3DBG) console.log("v3 mid template", tpl.name, c2.oy);
+                  break;
+                }
+              }
+            }
+          }
           if (!fixed && V3LIB && !input.human && (v3open || fireLeft > 0)) {
             const known = [input.current, ...input.queue || []].filter(Boolean), bb = board.map((r) => r.map(Boolean)).reverse();
             let mv = null;
@@ -3624,7 +3727,7 @@ button:hover{background:#26313b}input[type=number]{width:64px}#state{font-weight
             }
             if (mv) {
               const name = v3open ? v3open.name : null;
-              fixed = { piece: mv.t, usedHold: mv.hold, cells: mv.cells.map(([x, y]) => [x, y + solid]), tpl: "\u958B\u5E55: " + (name || "\u6483\u3061\u5207\u308A") };
+              fixed = { piece: mv.t, usedHold: mv.hold, cells: mv.cells.map(([x, y]) => [x, y + solid]), spin: mv.spin ? 2 : 0, tpl: name && name.startsWith("\u9014\u4E2D: ") ? name : "\u958B\u5E55: " + (name || "\u6483\u3061\u5207\u308A") };
               if (mv.spin) {
                 if (v3open) {
                   fireLeft = Math.max(0, (v3open.then || []).length - 1);
@@ -3641,7 +3744,10 @@ button:hover{background:#26313b}input[type=number]{width:64px}#state{font-weight
           const job = fixed ? null : import_ai_tree_planner.default.create(
             null,
             { board, falling: input.current, hold: input.hold || null, queue: (input.queue || []).slice(0, 13), holdAllowed: true, b2b: Math.max(0, input.b2b | 0), combo: Math.max(0, input.combo | 0) },
-            { ...opts, ...like, ...fol0, ...fol, ...fol0.followKind || fol.followBias ? { maxTail: 5 } : {}, ...keepTpl ? { tplKeep: keepTpl } : {}, openers: openersNow(), openLive: live && !!openersNow(), ...tplDanger ? { tplW: 0, tplDone: 0, tplKeep: null } : {}, ...input.human ? { maxTail: 2, pickBeta: 0 } : {}, ...input.rules || {}, ...input.opponent ? { oppRoom: Math.max(0, 20 - (Number(input.opponent.height) || 0) - (Number(input.opponent.incoming) || 0)) } : {}, ms: 1e9, maxIters: input.human ? itersHuman : itersOf(input), incoming: inc, gRows: g, seed: (Date.now() & 65535) + 1 }
+            { ...opts, ...like, ...fol0, ...fol, ...fol0.followKind || fol.followBias ? { maxTail: 5 } : {}, ...keepTpl ? { tplKeep: keepTpl } : {}, openers: openersNow(), openLive: live && !!openersNow(), ...midKeep && !tplDanger ? (() => {
+              const K = Number(globalThis.__MIDK) || 2, nm = midKeep.replace(/ \(反転\)$/, "");
+              return { tplOnly: [nm], tplKeep: nm, tplMin: 0, tplW: (opts.tplW || 30) * K, tplDone: (opts.tplDone || 300) * K };
+            })() : {}, ...tplDanger ? { tplW: 0, tplDone: 0, tplKeep: null } : {}, ...input.human ? { maxTail: 2, pickBeta: 0 } : {}, ...input.rules || {}, ...input.opponent ? { oppRoom: Math.max(0, 20 - (Number(input.opponent.height) || 0) - (Number(input.opponent.incoming) || 0)) } : {}, ms: 1e9, maxIters: input.human ? itersHuman : itersOf(input), incoming: inc, gRows: g, seed: (Date.now() & 65535) + 1 }
           );
           const conv = (p) => {
             if (!p) return null;
@@ -3670,6 +3776,7 @@ button:hover{background:#26313b}input[type=number]{width:64px}#state{font-weight
               if (fixed) return fixed;
               const r = job ? conv(job.result()) : null;
               if (r && job.tpl) r.tpl = job.tpl;
+              if (r && midKeep && !fixed) r.tpl = "\u9014\u4E2D: " + midKeep;
               if (r && live && v3open) r.tpl = "\u958B\u5E55: " + v3open.name;
               keepTpl = job ? job.tpl || null : null;
               return r;
