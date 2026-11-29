@@ -3615,7 +3615,7 @@
           const conv = (p) => {
             if (!p) return null;
             const cells = TABLES.shapes[p.type][p.r].map(([cx, cy]) => [p.x + cx, H2 - 1 - (p.y + cy) + solid]);
-            return { piece: p.type, usedHold: !!p.hold, cells };
+            return { piece: p.type, usedHold: !!p.hold, cells, spin: p.spin | 0 };
           };
           let spent = 0;
           return {

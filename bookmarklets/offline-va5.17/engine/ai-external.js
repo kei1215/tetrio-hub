@@ -121,11 +121,18 @@ onmessage = async (e) => { const m = e.data;
     w.postMessage({ t: 'load', id: def.id, script: def.script, files: def.files, strength: strength(def.id) });
    });
   } catch (error) { console.warn('外部AIをワーカーで動かせません(画面のスレッドで動かします): ' + error.message); try { w?.terminate(); } catch {} return null; }
-  let n = 0, last = {};
+  let n = 0, last = {}, spec = null;
+  const specKey = (i) => JSON.stringify([i.board, i.current, i.hold, i.queue, i.b2b, i.combo, i.incoming]);
   w.onmessage = (e) => { const m = e.data; if (m.t === 'res' && m.n === n) last = m; };
   return {
    worker: true,
+   // v5.30 (user: V3は途中テンプレが一切ない): at ~7.5 PPS Butter got ~50 ms of search a piece (the rest of the 133 ms went
+   // on moving the piece), too little for the mid-game templates. While a piece is moving, the search for the board it
+   // leaves starts here (speculate); when the next real input is that board (same pieces, B2B, combo, garbage), that
+   // search is taken over with the time it already had, else a fresh one starts.
+   speculate(input) { const j = this.begin(input); spec = { key: specKey(input), my: n, job: j }; },
    begin(input) {
+    if (spec) { const s = spec; spec = null; if (s.my === n && s.key === specKey(input)) { s.job.spec = true; return s.job; } }
     const my = ++n; last = {}; w.postMessage({ t: 'begin', n: my, input });
     const live = () => my === n;
     // A worker that does not answer within 1.5 s of stop() counts as finished (no move).
@@ -208,8 +215,24 @@ onmessage = async (e) => { const m = e.data;
    if (lvl === 'max') { try { queue = (game.ejectState?.()?.game?.bag || []).slice(0, 13); } catch {} if (!queue || queue.length < shown.length) queue = shown; }
    else if (lvl === 'easy' || lvl === 'normal') queue = shown.slice(0, lvl === 'easy' ? 1 : 3);
   }
-  const job = bot.begin(inputOf(base, butter ? 'real' : null, queue, game));
-  let out, early = false;
+  const input = inputOf(base, butter ? 'real' : null, queue, game), job = bot.begin(input);
+  if (job.spec) stats.spec = (stats.spec || 0) + 1;
+  let out, early = false, specDone = false;
+  // the board this move leaves (v5.30, see speculate): pieces from the real bag, B2B / combo the way the game counts them
+  // (B2B +1 on a spin or a quad, 0 on another clear; combo +1 after a clear that follows a clear)
+  const speculate = (p) => {
+   if (specDone || !butter || !bot.speculate || !(job.done || early)) return; specDone = true;
+   let more = null; try { more = (game.ejectState?.()?.game?.bag || []).slice(0, 15).map(lower); } catch {}
+   if (!more || more.length < 14) return;
+   const B = input.board.map(r => r.slice()), W = input.width;
+   for (const [x, y] of p.cells) { if (!B[y] || B[y][x] !== null) return; B[y][x] = 'G'; }
+   const kept = B.filter(r => r.some(c => c === null)), lines = B.length - kept.length; while (kept.length < B.length) kept.push(Array(W).fill(null));
+   const q = more.slice(); let cur, hold = input.hold;
+   if (p.usedHold) { if (hold) { hold = input.current; cur = q.shift(); } else { hold = input.current; q.shift(); cur = q.shift(); } } else cur = q.shift();
+   const prevClear = !!game._extLastClear; game._extLastClear = lines > 0;
+   const b2b = lines ? (lines >= 4 || p.spin ? input.b2b + 1 : 0) : input.b2b, combo = lines ? (prevClear ? input.combo + 1 : 0) : 0;
+   try { bot.speculate({ ...input, board: kept, current: cur, hold, queue: q.slice(0, 13), b2b, combo }); } catch {}
+  };
   const convert = () => {
    if (out !== undefined) return out;
    const p = job.result();
@@ -221,6 +244,7 @@ onmessage = async (e) => { const m = e.data;
    if (!m) { stats.unmatched++; return out; }
    stats.placed++; stats.ms += job.spent || 0;
    out = { ...m, hold: !!p.usedHold };
+   try { speculate(p); } catch {}
    game._localExternalPlan = { engine: game._aiEngine, ...out };
    return out;
   };
