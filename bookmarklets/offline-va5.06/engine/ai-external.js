@@ -227,6 +227,8 @@ onmessage = async (e) => { const m = e.data;
   return {
    // external: bot-ai lets it think until the PPS clock (no in-thread slice cap)
    external: true,
+   // Butter (anytime search): bot-ai may stop it at the PPS clock once it has a move (v5.29)
+   anytime: butter, get ready() { try { return !!job.result(); } catch { return false; } },
    get done() { return job.done; }, get spent() { return job.spent || 0; },
    // A non-realtime caller (step(1e9) in one synchronous loop) gets the full search.
    step(ms = 4) { return job.step(ms >= 1e6 ? 1e6 : Math.max(ms, 6)); },
@@ -279,6 +281,7 @@ onmessage = async (e) => { const m = e.data;
 <label>FT <input data-k="ft" type="number" min="1" max="99" step="1" value="7"></label>
 <label data-k="ccstrrow">CC の強さ(見せるNEXT) <select data-k="ccstr"><option value="easy">EASY(1個)</option><option value="normal">NORMAL(3個)</option><option value="hard">HARD(画面の数)</option><option value="max">MAX(13個)</option></select></label>
 <label data-k="bstrrow">Butter の強さ(通常版のみ) <select data-k="bstr"><option value="easy">EASY</option><option value="normal">NORMAL</option><option value="hard">HARD</option><option value="max">MAX</option></select></label>
+<label>BOT の動き <select data-k="botmove"><option value="player">プレーヤーの操作感度を守る</option><option value="fast">BOT 高速(最大感度: 1フレームでまとめ入力)</option></select></label>
 <label><input data-k="mute" type="checkbox"> ルームの音を消す(開始・カウントダウン・入退室・チャット・ロビー曲)</label>
 <label><input data-k="split" type="checkbox"> 左右で別のミノ順(OFF = TL と同じく同じ順)</label>
 <div class="row"><button data-a="start" type="button">開始</button><button data-a="stop" type="button">終了</button></div>
@@ -317,6 +320,7 @@ onmessage = async (e) => { const m = e.data;
   for (const k of ['left', 'right']) $(`select[data-k="${k}"]`).addEventListener('change', () => { try { fill(); } catch {} }); // Butter: level input locked // Butter learned a player (butter-preinstalled.js)
   if (!dock()) { const mo = new MutationObserver(() => { if (dock()) mo.disconnect(); }); mo.observe(document.documentElement, { childList: true, subtree: true }); }
   $('button').onclick = async () => { if (docked) { docked.open = true; docked.scrollIntoView?.({ block: 'nearest' }); return; } root.classList.toggle('open'); if (root.classList.contains('open')) { fill(); try { await window.LocalAI?.load?.(); fill(); } catch {} } };
+  { const bm = $('select[data-k="botmove"]'); if (bm) { try { bm.value = localStorage.getItem('qp-bot-move') === 'fast' ? 'fast' : 'player'; } catch {} bm.addEventListener('change', () => { try { localStorage.setItem('qp-bot-move', bm.value); } catch {} }); } }
   for (const [k, key] of [['mute', 'qp-local-room-mute'], ['split', 'qp-local-ai-seed-split']]) { const box = $(`input[data-k="${k}"]`); box.checked = localStorage.getItem(key) === '1'; box.onchange = () => localStorage.setItem(key, box.checked ? '1' : '0'); window.addEventListener('qp-ai-settings-changed', () => { box.checked = localStorage.getItem(key) === '1'; }); }
   $('[data-a="stop"]').onclick = () => { try { window.LocalAIRoom?.stop?.(); try { window.LocalNative?.resetResults?.(); window.LocalNative?.view?.('play1p'); } catch {} status('終了しました'); } catch (e) { status(e.message); } };
   // v4.8285 (user: アプリ内でそれぞれのAIをインストールする簡単な窓口): one-click install of the

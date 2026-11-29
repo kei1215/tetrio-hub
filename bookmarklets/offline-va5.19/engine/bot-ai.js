@@ -724,7 +724,9 @@
     // and the piece went to vA's own search.
     // v5.18 (user: CC1 と CC2 のみの思考能力で / BUTTER も同じく絶対に): no clock cut at all for an outside AI
     // (10 s safety only), and buildRoot asks it again instead of handing the piece to vA's search.
-    const extWait=planner.external&&externalPlan&&(planner._waitFrom??=planSlices,planSlices-planner._waitFrom<600);
+    // v5.29 (TTRM AOTAKU 3-0 x2: Butter 0.6-1.0 PPS vs 1.2-1.5, 0.5-1.3 s a move): Butter's search is anytime (its best move
+    // so far comes after every slice), so it stops at the PPS clock with its own best move once it has one; CC still waits
+    const extWait=planner.external&&externalPlan&&!(planner.anytime&&planner.ready)&&(planner._waitFrom??=planSlices,planSlices-planner._waitFrom<600);
     if(!planner.done&&!extWait&&(planner.external?left<8:planSlices>=planFrameCap||!planner.async&&!planner.external&&planSlices>=(settings.realtime?bp('planSlices',(Number(settings.rootBudget)||40)>=40?20:(Number(settings.rootBudget)||40)>=28?10:6):Infinity)||!planner.external&&left<bp('planStopFrames',22))){planner._cut=true;planner.stop()}
     // A worker plan stops at the PPS clock with its deepest finished level, so a
     // high target PPS is met instead of waiting for the whole plan.

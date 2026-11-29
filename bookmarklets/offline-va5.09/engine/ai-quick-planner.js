@@ -2,6 +2,8 @@
    routing extracted from the previously supplied Mac AI patch. vA UI and
    LocalTestQP's modern native DUO transport remain unchanged. */
 (() => {
+ // v5.29 (user: プレーヤーの動きを守るか Botの高速の動きにするか): 'fast' = every route without soft drops goes in one burst of taps (max sensitivity) at any PPS; 'player' = the player's handling below 5 PPS (old behavior)
+ const botFast=()=>{try{return localStorage.getItem('qp-bot-move')==='fast'}catch{return false}};
  const api=window.LocalTestQP;
  if(!api) throw Error('LocalTestQP is not ready');
  function grade(board){
@@ -301,7 +303,7 @@
      if(trace.length!==path.length){fail('経路データ');return}
      while(path.length&&path[path.length-1]==='sonicDrop'){path.pop();trace.pop()}
      const handling=game.options?.handling||{};
-     target.exec={steps:LocalAIMoveGen.compile(path,trace,{arr:Number(handling.arr??2)}),i:0,wait:0,grounded:false,pending:null};
+     target.exec={steps:LocalAIMoveGen.compile(path,trace,{arr:botFast()?0:Number(handling.arr??2)}),i:0,wait:0,grounded:false,pending:null};
      stats.inputSteps=(stats.inputSteps||0);
     }
     const ex=target.exec;
@@ -309,7 +311,7 @@
     // route (hold, rotations, every column tap, hard drop) in ONE frame; one key per frame plus DAS holds capped
     // this driver near 6 PPS. At a short clock (interval <= 12 frames, 5+ PPS) a route without soft drops is sent
     // as one burst of taps; the next frame checks the final spot (a miss plans again) and drops at the PPS time.
-    if(!ex.started&&!ex.burst&&(sync?late:interval<=12)){
+    if(!ex.started&&!ex.burst&&(sync?late:(interval<=12||botFast()))){
      // keys before the first soft drop (a spin route: move and turn at once, then drop and spin step by step)
      const cut=target.path.indexOf('sonicDrop'),keys=(cut<0?target.path:target.path.slice(0,cut)).filter(k=>k!=='sonicDrop'),dropAt=ex.steps.findIndex(st=>st.kind==='drop');
      const ok=keys.length&&keys.every(k=>/^(move(Left|Right)|rotate(CW|CCW|180))$/.test(k)&&window.LocalAIPlayerSettings?.canUse?.(game,k)!==false)&&(dropAt<0||dropAt>0&&ex.steps[dropAt-1]?.to);

@@ -331,6 +331,59 @@
    let have=0;for(const [x,y] of g.t.need)if(g.oy+y>=0&&at(x,g.oy+y))have++;
    let v=P.tplW*(have-g.have)*g.t.lines/2;if(have>=g.n)v+=P.tplDone*g.t.lines;if(v>best)best=v}
   return best}
+
+ // ---- Butter WASM core (v5.29, user 2026-11-29: 10ppsで置けるなら置いてほしい / 思考の速度の上昇のと同じ動き): the tree search
+ // (expand / child / boardValue / spin slots / templates / iterate / reuse) runs in tools/butter/wasm (Rust), move for move the
+ // same as the JS below (same random draws and float order). root.__butterWasm = the instance's exports; JS keeps the rest.
+ // The JS search stays for other widths / heights and when no WASM is loaded (the JS-only version: butter-js branch).
+ const KIND_IX={tspin1:0,tspin2:1,tspin3:2,tmini:3,allSpin:4,quad:5,digQuad:6,renQuad:7};
+ const WP=[['backToBack',0],['b2bStep',1],['b2bCap',2],['charging',3],['surgeKeep',4],['chargeAt',5],['chargeMax',6],['chargeBase',7],['b2bBreak',8],['oppRoom',9],['breakSafe',10],['atkW',11],['b2bRoom',12],['topQuarter',13],['topHalf',14],
+  ['height',19],['maxWell',20],['wellDepth',21],['quadClean',32],['rowTrans',33],['bump',34],['bumpSq',35],['cavity',36],['cavitySq',37],['overhang',38],['overhangSq',39],['covered',40],['coveredSq',41],['deadHole',42],['protectW',43],
+  ['pcAttack',44],['pcB2B',45],['tssNoDig',47],['tMiniAny',52],['tMini2',53],['tMiniSolo',54],['spinLink',55],['allSpin',61],['b2bClear',62],['spinKeep',63],['comboW',64],['clear1',65],['clear2',66],['clear3',67],['renQuad',68],
+  ['digOnlySpecial',69],['digW',70],['digSpecial',71],['followW',73],['banW',91],['breakRen',101],['tank',102],['tankMin',103],['cancelSpin',104],['tankSafe',105],['tankNeed',106],['tankW',107],['renSwitch',108],['simGarbage',109],
+  ['garbageCap',110],['wastedT',111],['renT',112],['renTPlain',113],['renHoldT',114],['tStack',115],['wastedI',116],['coverGarb',117],['merge',118],['spinLook',124],['openW',125],['tplW',126],['tplDone',127],['maxTail',128],
+  ['speculate',129],['maxNodes',130],['maxIters',131],['seed',132]];
+ const WSLOT=new Map();let WTAB=null;
+ const numOf=v=>v==null?NaN:typeof v==='boolean'?(v?1:0):typeof v==='number'?v:(typeof v==='object'?1:Number(v));
+ function wasmOk(){const m=root.__butterWasm;return !!(m&&m.tree_begin)}
+ function wasmTables(m){const raw=SP.__raw&&SP.__raw();if(!raw)return false;const mode=SP.__mode?SP.__mode():{allow180:true,slam:false};const key=raw;if(WTAB&&WTAB.key===key&&WTAB.a===mode.allow180&&WTAB.s===mode.slam)return true;
+  const io=new Int32Array(m.memory.buffer,m.io_ptr(),65536);let k=0;for(const t of PIECES)for(let r=0;r<4;r++)for(const [x,y] of raw.shapes[t][r]){io[k++]=x;io[k++]=y}m.set_cells();
+  for(const [set,tab] of [[0,raw.kicks],[1,raw.ikicks||raw.kicks]])for(let a=0;a<4;a++)for(let b=0;b<4;b++){const l=(tab&&tab[String(a)+String(b)])||[];const io2=new Int32Array(m.memory.buffer,m.io_ptr(),65536);l.forEach(([x,y],i)=>{io2[2*i]=x;io2[2*i+1]=y});m.set_kicks(set,a,b,l.length)}
+  {const io3=new Int32Array(m.memory.buffer,m.io_ptr(),65536);let j=0;const c=raw.corner;for(let r=0;r<4;r++)for(let i=0;i<4;i++)for(let v=0;v<4;v++)io3[j++]=c&&c[r]&&c[r][i]?c[r][i][v]:0;m.set_corner(c?1:0)}
+  m.set_rules(10,mode.allow180?1:0,mode.slam?1:0);WTAB={key,a:mode.allow180,s:mode.slam};return true}
+ function wasmBegin(m,P,rows0,rootNode,seq,opens,openOn,TPLT,sig){
+  if(!wasmTables(m))return -1;
+  const pf=new Float64Array(m.memory.buffer,m.params_ptr(),160);pf.fill(NaN);
+  for(const [k,i] of WP)pf[i]=numOf(P[k]);
+  for(let i=0;i<4;i++){pf[15+i]=numOf(P.tslot&&P.tslot[i]);pf[48+i]=numOf(P.tspin&&P.tspin[i]);pf[119+i]=numOf(P.spinSlot&&P.spinSlot[i])}
+  for(let i=0;i<10;i++)pf[22+i]=numOf(P.wellColumn&&P.wellColumn[i]);for(let i=0;i<5;i++)pf[56+i]=numOf(P.clear&&P.clear[i]);
+  pf[46]=P.style==='cc1'?1:0;pf[72]=P.followKind&&KIND_IX[P.followKind]!=null?KIND_IX[P.followKind]:-1;pf[82]=P.followBias?1:0;pf[100]=(P.ban&&P.ban.length)||P.kindBias?1:0;
+  for(const k in KIND_IX){const i=KIND_IX[k];pf[74+i]=numOf(P.followBias&&P.followBias[k]);pf[83+i]=P.ban&&P.ban.includes(k)?1:0;pf[92+i]=numOf(P.kindBias&&P.kindBias[k])}
+  pf[123]=P.spinSlot?1:0;pf[133]=P.protect?1:0;pf[150]=rootNode.pend;pf[151]=openOn?1:0;
+  const io=new Int32Array(m.memory.buffer,m.io_ptr(),65536);let k=0;for(let y=0;y<40;y++)io[k++]=rows0[y];
+  io[40]=rootNode.hold?PIECES.indexOf(rootNode.hold):-1;io[41]=rootNode.b2b;io[42]=rootNode.combo;io[43]=rootNode.g;io[44]=seq.length;k=45;for(const t of seq)io[k++]=PIECES.indexOf(t);
+  const holes=P.garbageHoles||[];io[k++]=holes.length;for(const h of holes)io[k++]=h;
+  const pr=P.protect||[];io[k++]=pr.length;for(const v of pr)io[k++]=v;
+  const ops=openOn?opens:[];io[k++]=ops.length;for(const o of ops){const L=o.rows.length;io[k++]=L;for(let i=0;i<L;i++)io[k++]=o.rows[i];for(let i=0;i<L;i++)io[k++]=o.empty[i]||0}
+  const T=TPLT&&TPLT.length?TPLT:[];io[k++]=T.length;for(const g of T){io[k++]=g.t.lines;io[k++]=g.oy;io[k++]=g.have;io[k++]=g.n;io[k++]=g.t.block.length;for(const [x,y] of g.t.block){io[k++]=x;io[k++]=y}io[k++]=g.t.need.length;for(const [x,y] of g.t.need){io[k++]=x;io[k++]=y}}
+  let slot=WSLOT.get(P.reuseKey);if(slot===undefined){slot=WSLOT.size%4;WSLOT.set(P.reuseKey,slot)}
+  const last=WSLOT.get(' sig'+slot);WSLOT.set(' sig'+slot,sig);
+  return {slot,reused:m.tree_begin(slot,P.reuse?1:0,last===sig?1:0)}}
+ function wasmChildren(m,slot){const n=m.tree_children(slot),io=new Int32Array(m.memory.buffer,m.io_ptr(),65536),ev=new Float64Array(m.memory.buffer,m.out_ptr(),4096),pf=new Float64Array(m.memory.buffer,m.params_ptr(),160),out=[];
+  for(let i=0;i<n;i++){const k=i*49,rows=Array.from(io.subarray(k+9,k+49));out.push({move:{x:io[k],y:io[k+1],r:io[k+2],type:PIECES[io[k+3]],hold:!!io[k+4],spin:io[k+5]},dead:!!io[k+6],rows,eval:ev[2*i],pend:ev[2*i+1]})}
+  return {list:out,nodes:pf[140],iters:pf[141],depth:pf[142],reused:pf[143]}}
+ // template targets in WASM (same list, same order as tplTargets); the template set is sent when it changes
+ let WTPLS=null,WNAMES=null;
+ function wasmTplTargets(m,rows0,seq,P){
+  if(!TPLS.length)return null;
+  if(WTPLS!==TPLS){let n=1;for(const t of TPLS)n+=4+2*t.block.length+2*t.need.length;const ptr=m.big_ptr(n),io=new Int32Array(m.memory.buffer,ptr,n);let k=0;io[k++]=TPLS.length;for(const t of TPLS){io[k++]=t.h;io[k++]=t.lines;io[k++]=t.block.length;for(const [x,y] of t.block){io[k++]=x;io[k++]=y}io[k++]=t.need.length;for(const [x,y] of t.need){io[k++]=x;io[k++]=y}}m.set_templates();
+   WNAMES=new Map();const io2=new Int32Array(m.memory.buffer,m.io_ptr(),65536);TPLS.forEach((t,i)=>{if(!WNAMES.has(t.name))WNAMES.set(t.name,WNAMES.size);io2[i]=WNAMES.get(t.name)});m.set_template_names(TPLS.length);WTPLS=TPLS}
+  const io=new Int32Array(m.memory.buffer,m.io_ptr(),65536);for(let y=0;y<40;y++)io[y]=rows0[y];const only=P.tplOnly?new Set(P.tplOnly):null;TPLS.forEach((t,i)=>{io[40+i]=only&&!only.has(t.name)?0:1});
+  const pf=new Float64Array(m.memory.buffer,m.params_ptr(),160);pf[152]=numOf(P.tplPieces);pf[153]=P.tplMin==null?NaN:P.tplMin;pf[154]=numOf(P.tplKeepW);
+  const keep=P.tplKeep!=null&&WNAMES.has(P.tplKeep)?WNAMES.get(P.tplKeep):-1;
+  const k=m.tpl_targets(seq.length,keep,P.tplTop||4),io3=new Int32Array(m.memory.buffer,m.io_ptr(),65536),sc=new Float64Array(m.memory.buffer,m.out_ptr(),4096),out=[];
+  for(let i=0;i<k;i++)out.push({t:TPLS[io3[i*4]],oy:io3[i*4+1],have:io3[i*4+2],n:io3[i*4+3],score:sc[i]});
+  return out}
  const REUSE=new Map();
  function sameRows(a,b){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true}
  function create(engine,state,options={}){
@@ -348,7 +401,7 @@
    pend:Math.max(0,Number(P.incoming)||0),g:g0,gi:0,acc:0,eval:0,children:null,spec:null,depth:0};
   // opening shapes in play only when the search starts from an opening (no garbage, no more cells than the shape)
   let rootCells=0;for(const m of rows0)if(m)rootCells+=popc(m);
-  const TPLT=P.tplW?tplTargets(rows0,seq,P):null;
+  const TPLT=P.tplW?(W===10&&H===40&&!P.noWasm&&wasmOk()?wasmTplTargets(root.__butterWasm,rows0,seq,P):tplTargets(rows0,seq,P)):null;
   const opens=(P.openers||[]).map(o=>{const rows=o.rows||o;return {rows,empty:o.empty||rows.map(()=>0),book:o.book||null,n:o.n||1}}).filter(()=>P.openLive!==undefined?!!P.openLive:!g0),openOn=opens.length>0;
   const seen=new Map();let nodes=0,done=false,spent=0,best=null,maxDepth=0,iters=0;
   const pieceAt=(i,extra)=>i<seq.length?seq[i]:extra;
@@ -356,7 +409,9 @@
   // when they are the same as for the old tree
   const sig=JSON.stringify([openOn,P.followKind,P.followBias,P.protect,P.kindBias,P.ban,P.style,P.tank,P.tankSafe,P.charging]);
   let reused=0;
-  if(P.reuse){const prev=REUSE.get(P.reuseKey);REUSE.delete(P.reuseKey);
+  const WM=!P.noWasm&&wasmOk()&&W===10&&H===40?root.__butterWasm:null;let WS=null;
+  if(WM){const b=wasmBegin(WM,P,rows0,rootNode,seq,opens,openOn,TPLT,sig);if(b&&b!==-1)WS=b}
+  if(P.reuse&&!WS){const prev=REUSE.get(P.reuseKey);REUSE.delete(P.reuseKey);
    if(prev&&prev.sig===sig&&prev.root.children)for(const c of prev.root.children){
     if(c.dead||c.hold!==rootNode.hold||c.b2b!==rootNode.b2b||c.combo!==rootNode.combo||c.pend!==rootNode.pend||!sameRows(c.rows,rows0))continue;
     const left=prev.seq.slice(c.qi);let ok=left.length<=seq.length;for(let i=0;ok&&i<left.length;i++)if(left[i]!==seq[i])ok=false;
@@ -662,8 +717,9 @@
   // both opener searches together stop at hardEnd (2026-11-21, user: プレイ中のフリーズ・開始数秒の硬直: bookPlan had no
   // limit when no root move fitted, up to 0.6 s for one piece)
   let hardEnd=0;
+  function wsync(){if(!WS)return;if(P.reuse)WM.tree_keep(WS.slot);const c=wasmChildren(WM,WS.slot);rootNode.children=c.list;nodes=c.nodes;iters=c.iters;maxDepth=c.depth;reused=c.reused}
   function result(){
-   if(P.reuse)REUSE.set(P.reuseKey,{root:rootNode,seq,sig});
+   if(WS)wsync();else if(P.reuse)REUSE.set(P.reuseKey,{root:rootNode,seq,sig});
    const list=rootNode.children||[];if(!list.length)return null;
    hardEnd=performance.now()+2*P.openMs;
    const bp=bookPlan(list);if(bp&&bp.c)return out(bp.c);
@@ -685,8 +741,9 @@
   const out=c=>(dbg(c),{...c.move,value:c.eval,nodes,iters,depth:maxDepth,reused});
   return {
    step(ms=4){if(done)return true;const t0=performance.now(),end=t0+Math.min(ms,Math.max(1,P.ms-spent));
-    try{if(!rootNode.children)expand(rootNode);
-     while(performance.now()<end){if(iterate()||nodes>=P.maxNodes||iters>=P.maxIters){done=true;break}}
+    try{if(WS){while(performance.now()<end){if(WM.tree_run(WS.slot,8)){done=true;break}}}
+     else{if(!rootNode.children)expand(rootNode);
+     while(performance.now()<end){if(iterate()||nodes>=P.maxNodes||iters>=P.maxIters){done=true;break}}}
      if(spent+performance.now()-t0>=P.ms)done=true}
     catch(e){done=true;if(root.__treeDebug)console.error(e)}
     spent+=performance.now()-t0;if(done)best=result();return done},
@@ -694,7 +751,7 @@
    // opener searches, which run once when it is done or stopped
    // (an app Worker takes this interim move when the PPS clock runs out and never asks for the final one: the tree is
    // kept here too, so the next move can start from it)
-   result:()=>{if(done)return best;if(P.reuse)REUSE.set(P.reuseKey,{root:rootNode,seq,sig});const l=(rootNode.children||[]).filter(c=>!c.dead);return l.length?out(l[0]):null},get done(){return done},get tpl(){return TPLT&&TPLT.length?TPLT[0].t.name:null},get spent(){return spent},get nodes(){return nodes},
+   result:()=>{if(done)return best;if(WS)wsync();else if(P.reuse)REUSE.set(P.reuseKey,{root:rootNode,seq,sig});const l=(rootNode.children||[]).filter(c=>!c.dead);return l.length?out(l[0]):null},get done(){return done},get tpl(){return TPLT&&TPLT.length?TPLT[0].t.name:null},get spent(){return spent},get nodes(){return nodes},
    stop(){if(!done){done=true;best=result()}return best},
   };
  }
