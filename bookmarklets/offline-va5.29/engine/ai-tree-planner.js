@@ -325,6 +325,36 @@
     if(n<8||have<n*frac)continue;const f=have/n;if(f>(best.get(t.name)||0))best.set(t.name,f)}}
   const out=[...best].map(([name,f])=>({name,frac:f})).sort((a,b)=>b.frac-a.frac);
   return frac>=1?out.map(o=>o.name):out}
+ // v5.31 (user 2026-11-29: 下穴や地形を見て STSD や TD 打てる? → 狙えるようにして): T-slots under the stack. A T place whose
+ // cells are empty, under a filled cell (only a spin gets there: STSD / TST / a covered TSD), with 3 of its 4 corners
+ // filled and every row it touches full apart from it and at most 8 open cells (open from above), and that the T can
+ // reach (kicks) once those cells are filled, becomes a template target like the mid-game ones (need = those rows,
+ // block = the T): the search fills the rows and leaves the T place open, and the tree finds the spin itself.
+ // Only where templates are on (tplW: v3, a player's Butter with templates); the same list goes to the WASM search.
+ const TROT=[[[0,0],[-1,0],[1,0],[0,-1]],[[0,0],[0,1],[0,-1],[-1,0]],[[0,0],[0,1],[0,-1],[1,0]]];   // y up: point down / left / right
+ function holeSlots(rows,P){
+  const H=rows.length,raw=SP.__raw&&SP.__raw();if(!raw||W!==10)return null;
+  const at=(x,y)=>x<0||x>=10||y<0?true:y>=H?false:!!((rows[H-1-y]>>x)&1);
+  let top=0;for(let y=0;y<H;y++)if(rows[H-1-y])top=y+1;if(top<3)return null;
+  const colTop=[];for(let x=0;x<10;x++){let t=0;for(let y=top-1;y>=0;y--)if(at(x,y)){t=y+1;break}colTop.push(t)}
+  const out=[],seen=new Set();
+  for(let ri=0;ri<3;ri++)for(let cy=0;cy<top;cy++)for(let cx=0;cx<10;cx++){
+   const c=TROT[ri].map(([dx,dy])=>[cx+dx,cy+dy]);if(c.some(([x,y])=>x<0||x>9||y<0||at(x,y)))continue;
+   if(!c.some(([x,y])=>colTop[x]>y+1))continue;   // covered: a sky slot is findTslot's
+   if([[-1,-1],[1,-1],[-1,1],[1,1]].filter(([dx,dy])=>at(cx+dx,cy+dy)).length<3)continue;
+   const ys=[...new Set(c.map(q=>q[1]))];if(ys.length<2)continue;
+   const tk=new Set(c.map(([x,y])=>x+','+y)),need=[];let open=0,ok=true;
+   for(const y of ys)for(let x=0;x<10;x++){if(tk.has(x+','+y))continue;need.push([x,y]);if(!at(x,y)){open++;if(colTop[x]>y+1){ok=false}}}
+   if(!ok||open>(P.holeOpen||4))continue;
+   const key=c.map(q=>q.join()).sort().join(';');if(seen.has(key))continue;seen.add(key);
+   // the T gets there on the board with those cells filled
+   const full=rows.slice();for(const [x,y] of need)full[H-1-y]|=1<<x;let reach=false;
+   for(const q of SP.placements(full,'t',4,19,P.maxTail||3)){const cs=raw.shapes.t[q.r].map(([a,b])=>(q.x+a)+','+(H-1-(q.y+b))).sort().join(';');
+    if(cs===c.map(([x,y])=>x+','+y).sort().join(';')){reach=true;break}}
+   if(!reach)continue;
+   let have=0;for(const [x,y] of need)if(at(x,y))have++;
+   out.push({t:{name:'穴スピン T'+(ys.length===3?'ST':'SD'),h:0,lines:ys.length*(P.holeK||3),block:c,need},oy:0,have,n:need.length,score:ys.length*have/need.length})}
+  out.sort((a,b)=>b.score-a.score);return out.slice(0,P.holeTop||2)}
  function tplBonus(rows,T,P){
   const H=rows.length,at=(x,y)=>y<0?true:y>=H?false:!!((rows[H-1-y]>>x)&1);let best=0;
   for(const g of T){let ok=true;for(const [x,y] of g.t.block)if(at(x,g.oy+y)){ok=false;break}if(!ok)continue;
@@ -401,7 +431,8 @@
    pend:Math.max(0,Number(P.incoming)||0),g:g0,gi:0,acc:0,eval:0,children:null,spec:null,depth:0};
   // opening shapes in play only when the search starts from an opening (no garbage, no more cells than the shape)
   let rootCells=0;for(const m of rows0)if(m)rootCells+=popc(m);
-  const TPLT=P.tplW?(W===10&&H===40&&!P.noWasm&&wasmOk()?wasmTplTargets(root.__butterWasm,rows0,seq,P):tplTargets(rows0,seq,P)):null;
+  const TPLT0=P.tplW?(W===10&&H===40&&!P.noWasm&&wasmOk()?wasmTplTargets(root.__butterWasm,rows0,seq,P):tplTargets(rows0,seq,P)):null;
+  const HSL=P.tplW&&P.holeSlot?holeSlots(rows0,P):null;const TPLT=HSL&&HSL.length?(TPLT0||[]).concat(HSL):TPLT0;
   const opens=(P.openers||[]).map(o=>{const rows=o.rows||o;return {rows,empty:o.empty||rows.map(()=>0),book:o.book||null,n:o.n||1}}).filter(()=>P.openLive!==undefined?!!P.openLive:!g0),openOn=opens.length>0;
   const seen=new Map();let nodes=0,done=false,spent=0,best=null,maxDepth=0,iters=0;
   const pieceAt=(i,extra)=>i<seq.length?seq[i]:extra;

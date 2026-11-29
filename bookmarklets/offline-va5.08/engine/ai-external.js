@@ -188,6 +188,8 @@ onmessage = async (e) => { const m = e.data;
   return { board, width: CW, current: lower(g.falling?.type), hold: info?.holdPiece?.(g.hold) || null, queue: (real || info?.known?.(base) || []).map(lower).slice(0, 13),
    b2b: Math.max(0, Number(g.stats?.btb) || 0), combo: Math.max(0, Number(g.stats?.combo) || 0), incoming, butter: butterLevel(),
    // v5.19 (user: BUTTERのみS1対応): the room's B2B rule (S1 = chaining, no charging / S2 = charging). Only Butter reads it.
+   // v5.31: the mode (Butter plays 40 LINES with a 6-3 stack, user: 40Lのみで63積みを使ってほしい)
+   mode: (() => { const o = game?.options || {}; return o.zenith ? 'qp' : o.objective_type === 'lines' ? '40l' : o.levels && !o.zenlevels ? 'blitz' : null; })(),
    rules: { charging: !!g.setoptions?.b2bcharging, chargeAt: Number(g.setoptions?.b2bcharge_at ?? 4), chargeBase: Number(g.setoptions?.b2bcharge_base ?? 3),
     // perfect clear: the room's attack and B2B bonus (allclears off = no bonus)
     pcAttack: g.setoptions?.allclears === false ? 0 : Number(g.setoptions?.allclear_garbage ?? 5), pcB2B: g.setoptions?.allclears === false ? 0 : Number(g.setoptions?.allclear_b2b ?? 1) },
@@ -199,7 +201,9 @@ onmessage = async (e) => { const m = e.data;
   try { const peer = game?._localTLPeer, ps = peer?.state; if (!ps || !peer.isPlaying?.()) return undefined;
    const pb = ps.board || [], top = pb.findIndex(r => r && r.some(c => c !== null && c !== undefined)), height = top < 0 ? 0 : pb.length - top;
    const incoming = (ps.impendingdamage || []).filter(d => d && d.active !== false && d.amt > 0).reduce((a, d) => a + d.amt, 0);
-   return { height: Math.min(40, height), incoming: Math.round(incoming) }; } catch { return undefined; }
+   // v5.31 (user: 相手の火力の状態を見て組むか考えてほしい): their B2B and REN (what they can send soon)
+   const st = ps.stats || {};
+   return { height: Math.min(40, height), incoming: Math.round(incoming), b2b: Math.max(0, Number(st.btb) || 0), combo: Math.max(0, Number(st.combo) || 0) }; } catch { return undefined; }
  }
  function planner(game, base, opts) {
   const bot = bots[keyOf(game?._aiEngine, game?._aiSlot)];
@@ -301,7 +305,7 @@ onmessage = async (e) => { const m = e.data;
   const root = document.createElement('div'); root.id = 'qp-ext-ai';
   root.innerHTML = `<button type="button">外部AI対戦</button><div class="p">
 <label>左 <select data-k="left"></select></label><label>右 <select data-k="right"></select></label>
-<label>ルール <select data-k="mode"><option value="league">TL</option><option value="s1">TL S1(前シーズン)</option><option value="custom">CUSTOM ルーム</option><option value="vsai">VS AI ルーム(右の一覧から AI を招待)</option><option value="qp">QP SOLO(右の外部AIが遊ぶ)</option></select></label>
+<label>ルール <select data-k="mode"><option value="league">TL</option><option value="s1">TL S1(前シーズン)</option><option value="custom">CUSTOM ルーム</option><option value="vsai">VS AI ルーム(右の一覧から AI を招待)</option><option value="qp">QP SOLO(右の外部AIが遊ぶ)</option><option value="40l">40 LINES(右の外部AIが遊ぶ)</option><option value="blitz">BLITZ(右の外部AIが遊ぶ)</option></select></label>
 <label>FT <input data-k="ft" type="number" min="1" max="99" step="1" value="7"></label>
 <label data-k="ccstrrow">CC の強さ(見せるNEXT) <select data-k="ccstr"><option value="easy">EASY(1個)</option><option value="normal">NORMAL(3個)</option><option value="hard">HARD(画面の数)</option><option value="max">MAX(13個)</option></select></label>
 <label data-k="bstrrow">Butter の強さ(通常版のみ) <select data-k="bstr"><option value="easy">EASY</option><option value="normal">NORMAL</option><option value="hard">HARD</option><option value="max">MAX</option></select></label>
@@ -391,6 +395,15 @@ onmessage = async (e) => { const m = e.data;
     const labels = engines.map(e => (e ? (/^va-tree/.test(e) ? 'Butter' : defs[e].label || e) : null)); // in the match every Butter (self-made too) is just Butter
     try { localStorage.setItem('qp-local-ai-ext-ft', String($('input[data-k="ft"]').value)); } catch {}
     const ft = Number($('input[data-k="ft"]').value); if (Number.isInteger(ft) && ft >= 1 && ft <= 99) window.LocalAIRoom.ft?.(ft);
+    // v5.31 (user: Blitz 40Lもプレイできるようにすること): 40 LINES / BLITZ with the outside AI chosen on the right (or left)
+    if (['40l', 'blitz'].includes($('select[data-k="mode"]').value)) {
+     const sm = $('select[data-k="mode"]').value, id = engines[1] || engines[0];
+     if (!id) throw Error((sm === '40l' ? '40 LINES' : 'BLITZ') + ' は右か左で外部AIを選んでください');
+     if (typeof window.LocalStartRL !== 'function') throw Error('開始器を読み込めません');
+     await window.LocalStartRL(sm, profiles[0].id, 1, [], 1, 'bot', id);
+     status((sm === '40l' ? '40 LINES' : 'BLITZ') + ' 開始: ' + (defs[id]?.label || id));
+     return;
+    }
     if ($('select[data-k="mode"]').value === 'qp') {
      // v5.07 (user: 外部AIもQPできる様に): QP SOLO with the outside AI chosen on the right (or left).
      // The MODS are the cards chosen on the QP screen; a vA profile only drives the keys.

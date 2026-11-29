@@ -311,7 +311,9 @@
     // route (hold, rotations, every column tap, hard drop) in ONE frame; one key per frame plus DAS holds capped
     // this driver near 6 PPS. At a short clock (interval <= 12 frames, 5+ PPS) a route without soft drops is sent
     // as one burst of taps; the next frame checks the final spot (a miss plans again) and drops at the PPS time.
-    if(!ex.started&&!ex.burst&&(sync?late:(interval<=12||botFast()))){
+    // v5.31 (user 2026-11-30: 人ができない動き1f連打はしないこと / 回転キーも人ができる速度): the one-frame burst only with
+    // BOT 高速 (qp-bot-move fast); with the player's handling every key is pressed at a human pace (humanGap below)
+    if(!ex.started&&!ex.burst&&botFast()){
      // keys before the first soft drop (a spin route: move and turn at once, then drop and spin step by step)
      const cut=target.path.indexOf('sonicDrop'),keys=(cut<0?target.path:target.path.slice(0,cut)).filter(k=>k!=='sonicDrop'),dropAt=ex.steps.findIndex(st=>st.kind==='drop');
      const ok=keys.length&&keys.every(k=>/^(move(Left|Right)|rotate(CW|CCW|180))$/.test(k)&&window.LocalAIPlayerSettings?.canUse?.(game,k)!==false)&&(dropAt<0||dropAt>0&&ex.steps[dropAt-1]?.to);
@@ -368,8 +370,11 @@
     }
     if(ex.i<ex.steps.length){
      const step=ex.steps[ex.i];
-     if(step.kind==='tap'){if(tap(game,step.key))ex.pending=step;return}
-     if(step.kind==='hold'){game.source.Push('keydown',{key:step.key,subframe:0});game._aiHeldKey=step.key;ex.pending={...step,released:false};ex.wait=0;return}
+     // human pace (v5.31): the same key again after 4 frames (15 a second), another key after 2; lateral moves of 2+
+     // columns use the player's DAS / ARR (hold steps); BOT 高速 keeps the old pace
+     if((step.kind==='tap'||step.kind==='hold')&&!botFast()&&ex.lastKeyFrame!=null){const gap=step.key===ex.lastKey?4:2;if(frame-ex.lastKeyFrame<gap){game._localBotIntent='入力間隔（人の速さ）';return}}
+     if(step.kind==='tap'){if(tap(game,step.key)){ex.pending=step;ex.lastKeyFrame=frame;ex.lastKey=step.key}return}
+     if(step.kind==='hold'){game.source.Push('keydown',{key:step.key,subframe:0});game._aiHeldKey=step.key;ex.pending={...step,released:false};ex.wait=0;ex.lastKeyFrame=frame;ex.lastKey=step.key;return}
      if(step.kind==='drop'){
       // rising garbage moves the floor: soft drop only after the rise
       if((game.state.garbageareentries||[]).length&&deadline.total>12){stats.waitRise=(stats.waitRise||0)+1;game._localBotIntent='ゴミのせり上がり待ち（落下前）';return}

@@ -163,6 +163,9 @@
   },
   save(game,reason){
    let replay=game.replay.Export();if(!(replay.frames>0))return;
+   // user 2026-11-29 (Butter の QP TTR: 名前が違う): the BOT's name is set after the game is made (rl-launcher), so the
+   // replay's own options still had the vA profile's name (TTR AI) while users[] said Butter v3; both use the BOT's name
+   if(game._localAIPlayerName&&replay.options)replay.options={...replay.options,username:game._localAIPlayerName};
    rememberHumanGap(game,replay);replay=humanize(game,replay,null);
    const gamemode=mode(game),mods=game.options.zenith_mods||[];
    const local={testMode:game._localTestMode||'solo',duoSide:game._localReplaySide||(game.options.zenith_duo?'player':null),speedChanges:game._localSpeedChanges||[],incomingAttacks:game._localAttackConfig||null,missions:game._localMissionConfig||null,requiresPatch:mods.filter(x=>x.endsWith('_reversed')).length>1||!!game._localCustomMissionUsed,bot:!!game._localAIPlayerName,engine:game._aiEngine||null};

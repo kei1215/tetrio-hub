@@ -1788,6 +1788,65 @@
           const out = [...best].map(([name, f]) => ({ name, frac: f })).sort((a, b) => b.frac - a.frac);
           return frac >= 1 ? out.map((o) => o.name) : out;
         }
+        const TROT = [[[0, 0], [-1, 0], [1, 0], [0, -1]], [[0, 0], [0, 1], [0, -1], [-1, 0]], [[0, 0], [0, 1], [0, -1], [1, 0]]];
+        function holeSlots(rows, P) {
+          const H2 = rows.length, raw = SP2.__raw && SP2.__raw();
+          if (!raw || W3 !== 10) return null;
+          const at = (x, y) => x < 0 || x >= 10 || y < 0 ? true : y >= H2 ? false : !!(rows[H2 - 1 - y] >> x & 1);
+          let top = 0;
+          for (let y = 0; y < H2; y++) if (rows[H2 - 1 - y]) top = y + 1;
+          if (top < 3) return null;
+          const colTop = [];
+          for (let x = 0; x < 10; x++) {
+            let t = 0;
+            for (let y = top - 1; y >= 0; y--) if (at(x, y)) {
+              t = y + 1;
+              break;
+            }
+            colTop.push(t);
+          }
+          const out = [], seen = /* @__PURE__ */ new Set();
+          for (let ri = 0; ri < 3; ri++) for (let cy = 0; cy < top; cy++) for (let cx = 0; cx < 10; cx++) {
+            const c2 = TROT[ri].map(([dx, dy]) => [cx + dx, cy + dy]);
+            if (c2.some(([x, y]) => x < 0 || x > 9 || y < 0 || at(x, y))) continue;
+            if (!c2.some(([x, y]) => colTop[x] > y + 1)) continue;
+            if ([[-1, -1], [1, -1], [-1, 1], [1, 1]].filter(([dx, dy]) => at(cx + dx, cy + dy)).length < 3) continue;
+            const ys = [...new Set(c2.map((q) => q[1]))];
+            if (ys.length < 2) continue;
+            const tk = new Set(c2.map(([x, y]) => x + "," + y)), need = [];
+            let open = 0, ok = true;
+            for (const y of ys) for (let x = 0; x < 10; x++) {
+              if (tk.has(x + "," + y)) continue;
+              need.push([x, y]);
+              if (!at(x, y)) {
+                open++;
+                if (colTop[x] > y + 1) {
+                  ok = false;
+                }
+              }
+            }
+            if (!ok || open > (P.holeOpen || 4)) continue;
+            const key = c2.map((q) => q.join()).sort().join(";");
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const full2 = rows.slice();
+            for (const [x, y] of need) full2[H2 - 1 - y] |= 1 << x;
+            let reach = false;
+            for (const q of SP2.placements(full2, "t", 4, 19, P.maxTail || 3)) {
+              const cs = raw.shapes.t[q.r].map(([a, b]) => q.x + a + "," + (H2 - 1 - (q.y + b))).sort().join(";");
+              if (cs === c2.map(([x, y]) => x + "," + y).sort().join(";")) {
+                reach = true;
+                break;
+              }
+            }
+            if (!reach) continue;
+            let have = 0;
+            for (const [x, y] of need) if (at(x, y)) have++;
+            out.push({ t: { name: "\u7A74\u30B9\u30D4\u30F3 T" + (ys.length === 3 ? "ST" : "SD"), h: 0, lines: ys.length * (P.holeK || 3), block: c2, need }, oy: 0, have, n: need.length, score: ys.length * have / need.length });
+          }
+          out.sort((a, b) => b.score - a.score);
+          return out.slice(0, P.holeTop || 2);
+        }
         function tplBonus(rows, T, P) {
           const H2 = rows.length, at = (x, y) => y < 0 ? true : y >= H2 ? false : !!(rows[H2 - 1 - y] >> x & 1);
           let best = 0;
@@ -2103,7 +2162,9 @@
           };
           let rootCells = 0;
           for (const m of rows0) if (m) rootCells += popc(m);
-          const TPLT = P.tplW ? W3 === 10 && H2 === 40 && !P.noWasm && wasmOk() ? wasmTplTargets(root.__butterWasm, rows0, seq, P) : tplTargets(rows0, seq, P) : null;
+          const TPLT0 = P.tplW ? W3 === 10 && H2 === 40 && !P.noWasm && wasmOk() ? wasmTplTargets(root.__butterWasm, rows0, seq, P) : tplTargets(rows0, seq, P) : null;
+          const HSL = P.tplW && P.holeSlot ? holeSlots(rows0, P) : null;
+          const TPLT = HSL && HSL.length ? (TPLT0 || []).concat(HSL) : TPLT0;
           const opens = (P.openers || []).map((o) => {
             const rows = o.rows || o;
             return { rows, empty: o.empty || rows.map(() => 0), book: o.book || null, n: o.n || 1 };
@@ -3386,6 +3447,33 @@
   var V3 = { ...V2, tplW: 30, tplDone: 300, tplMin: 0.7 };
   var VARIANTS = EMBED ? [[EMBED.id, EMBED.label, {}, true]] : [["va-tree", "Butter v1", {}, false], ["va-tree-v2", "Butter v2", V2, false], ["va-tree-v3", "Butter v3", V3, true]];
   if (import_ai_tree_planner.default.setTemplates) import_ai_tree_planner.default.setTemplates(MIDS.filter((m) => !BAN.test(m[0])));
+  var SPRINT = {
+    wellColumn: [-400, -400, -400, -400, -400, -400, 400, -400, -400, -400],
+    clear: [0, -800, -700, -600, 900],
+    height: -80,
+    wellDepth: 120,
+    tspin: [0, -300, -300, -300],
+    tslot: [0, 0, 0, 0],
+    allSpin: 0,
+    spinSlot: null,
+    tplW: 0,
+    tplDone: 0,
+    openers: null,
+    openLive: false,
+    b2bClear: 0,
+    backToBack: 0,
+    b2bStep: 0,
+    comboW: 0,
+    renQuad: 0,
+    spinLink: 0,
+    renT: 0,
+    cancelSpin: 0,
+    digSpecial: 0,
+    tStack: 0,
+    wastedT: 0,
+    wastedI: 0,
+    tMiniAny: 0
+  };
   var MIDBOOKS = (() => {
     const out = [];
     for (const [name, s] of MIDS) {
@@ -3459,7 +3547,7 @@
       const PM = { l: "j", j: "l", s: "z", z: "s" }, revBook = (b) => b && b.map((q) => ({ t: PM[q.t] || q.t, c: q.c.map(([x, k]) => [W2 - 1 - x, k]) }));
       const openers = TPLS && data && data.openers ? data.openers.flatMap((o) => o.mirror ? [o, { ...o, rows: o.rows.map(rev), empty: (o.empty || []).map(rev), book: revBook(o.book) }] : [o]) : null;
       const like = data ? { openers, pickBeta: data.beta || 0, misdrop: 0 } : {};
-      let midKeep = null, live = false, lastCells = -1, ready = null, follow = null, keepTpl = null, v3open = null, fireLeft = 0, v3moves = null, pcChase = false, pcMoves = null, pcFrom = null, badOpen = /* @__PURE__ */ new Set();
+      let midKeep = null, midKeepOy = 0, live = false, lastCells = -1, ready = null, follow = null, keepTpl = null, v3open = null, fireLeft = 0, v3moves = null, pcChase = false, pcMoves = null, pcFrom = null, badOpen = /* @__PURE__ */ new Set();
       const bottomHoles = (o) => {
         const R = o.rows, E = o.empty || [];
         let h = 0;
@@ -3516,7 +3604,7 @@
           {
             const cells = board.reduce((a, r) => a + r.filter(Boolean).length, 0), rowsB = board.map((r) => r.reduce((m, c2, x) => c2 ? m | 1 << x : m, 0)).reverse();
             if (!cells) {
-              if (V3LIB && lastCells !== 0) {
+              if (V3LIB && lastCells !== 0 && input.mode !== "40l") {
                 v3open = pickOpener(input);
                 v3moves = null;
                 fireLeft = 0;
@@ -3537,14 +3625,17 @@
           }
           const fol = follow ? { followBias: follow.bias } : {};
           const fol0 = live && ready && ready.then && ready.then.length ? { followKind: ready.then[0], protect: ready.empty || null } : {};
+          const R0 = input.rules || {}, OP = input.opponent || null;
+          const oppThreat = !OP ? 0 : Math.max(R0.charging && (OP.b2b | 0) > (R0.chargeAt ?? 4) ? (OP.b2b | 0) - (R0.chargeAt ?? 4) + (R0.chargeBase ?? 3) : 0, (OP.combo | 0) >= 2 ? OP.combo | 0 : 0);
           let tplDanger = false;
-          if (V3LIB && inc > 0) {
+          if ((V3LIB || TPLS) && inc + oppThreat > 0) {
             let top = 0;
             for (let y = 0; y < H2; y++) if (board[y].some(Boolean)) {
               top = H2 - y;
               break;
             }
-            if (top + inc >= (Number(globalThis.__V3TH) || 8)) {
+            if (top + inc >= (Number(globalThis.__V3TH) || 8) || top + inc + oppThreat >= (Number(globalThis.__V3TH2) || 12)) {
+              midKeep = null;
               tplDanger = true;
               if (v3open) {
                 if (globalThis.__V3DBG) console.log("v3 opener dropped for garbage", v3open.name, top, inc);
@@ -3562,7 +3653,7 @@
               break;
             }
             if (top > 8) pcChase = false;
-            if (V3LIB && !input.human && !tplDanger && (pcHigh || pcChase) && fireLeft === 0 && top <= 6) {
+            if (V3LIB && !input.human && !tplDanger && input.mode !== "40l" && (pcHigh || pcChase) && fireLeft === 0 && top <= 6) {
               const known = [input.current, ...input.queue || []].filter(Boolean).map((t) => String(t).toLowerCase()), bb = board.map((r) => r.map(Boolean)).reverse();
               const free = (m) => m.cells.every(([x, y]) => !bb[y] || !bb[y][x]);
               let mv = null;
@@ -3595,7 +3686,7 @@
               }
             } else pcMoves = null;
           }
-          if (!fixed && (V3LIB || TPLS && opts.tplOnly && opts.tplOnly.length) && !input.human && !tplDanger && !v3open && fireLeft === 0 && !pcChase && MIDBOOKS.length && !globalThis.__noMidTpl) {
+          if (!fixed && input.mode !== "40l" && (V3LIB || TPLS && opts.tplOnly && opts.tplOnly.length) && !input.human && !tplDanger && !v3open && fireLeft === 0 && !pcChase && MIDBOOKS.length && !globalThis.__noMidTpl) {
             const bb = board.map((r) => r.map(Boolean)).reverse(), at = (x, y) => y < 0 ? true : !!(bb[y] && bb[y][x]);
             let top = 0;
             for (let y = 0; y < bb.length; y++) if (bb[y].some(Boolean)) top = y + 1;
@@ -3622,8 +3713,11 @@
               }
               cand.sort((a, b) => b.score - a.score);
               const treeMode = globalThis.__MIDMODE !== "fixed";
-              if (treeMode && midKeep && cand.some((c2) => c2.t.name === midKeep)) cand.length = 0;
-              else if (treeMode) midKeep = null;
+              if (treeMode && midKeep) {
+                const t = MIDBOOKS.find((q) => q.name === midKeep);
+                if (t && !t.free.some(([x, y]) => at(x, midKeepOy + y)) && !t.base.some(([x, y]) => !at(x, midKeepOy + y))) cand.length = 0;
+                else midKeep = null;
+              }
               for (const c2 of cand.slice(0, 12)) {
                 const H22 = c2.oy + c2.t.h, empty = Array(H22).fill(0);
                 for (const [x, y] of c2.t.slot) empty[c2.oy + y] |= 1 << x;
@@ -3635,6 +3729,8 @@
                 }
                 if (r && r.built && r.moves.some((m) => m.spin) && treeMode) {
                   midKeep = c2.t.name;
+                  midKeepOy = c2.oy;
+                  if (globalThis.__MIDDBG) globalThis.__MIDDBG({ name: c2.t.name, oy: c2.oy, miss: c2.miss.map((g2) => ({ t: g2.t, c: g2.c.map(([x, y]) => [x, y + c2.oy]) })), slot: c2.t.slot.map(([x, y]) => [x, y + c2.oy]), plan: r.moves });
                   break;
                 }
                 if (r && r.built && r.moves.some((m) => m.spin)) {
@@ -3716,7 +3812,7 @@
             { ...opts, ...like, ...fol0, ...fol, ...fol0.followKind || fol.followBias ? { maxTail: 5 } : {}, ...keepTpl ? { tplKeep: keepTpl } : {}, openers: openersNow(), openLive: live && !!openersNow(), ...midKeep && !tplDanger ? (() => {
               const K = Number(globalThis.__MIDK) || 2, nm = midKeep.replace(/ \(反転\)$/, "");
               return { tplOnly: [nm], tplKeep: nm, tplMin: 0, tplW: (opts.tplW || 30) * K, tplDone: (opts.tplDone || 300) * K };
-            })() : {}, ...tplDanger ? { tplW: 0, tplDone: 0, tplKeep: null } : {}, ...input.human ? { maxTail: 2, pickBeta: 0 } : {}, ...input.rules || {}, ...input.opponent ? { oppRoom: Math.max(0, 20 - (Number(input.opponent.height) || 0) - (Number(input.opponent.incoming) || 0)) } : {}, ms: 1e9, maxIters: input.human ? itersHuman : itersOf(input), incoming: inc, gRows: g, seed: (Date.now() & 65535) + 1 }
+            })() : {}, ...tplDanger ? { tplW: 0, tplDone: 0, tplKeep: null } : {}, ...input.human ? { maxTail: 2, pickBeta: 0 } : {}, ...input.rules || {}, ...input.opponent ? { oppRoom: Math.max(0, 20 - (Number(input.opponent.height) || 0) - (Number(input.opponent.incoming) || 0)) } : {}, ...input.mode === "40l" ? { ...SPRINT, ...globalThis.__SPRINT_OVR || {} } : {}, holeSlot: !!globalThis.__holeSlot, holeK: Number(globalThis.__HOLEK) || 1, ms: 1e9, maxIters: input.human ? itersHuman : itersOf(input), incoming: inc, gRows: g, seed: (Date.now() & 65535) + 1 }
           );
           const conv = (p) => {
             if (!p) return null;
