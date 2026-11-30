@@ -32,6 +32,8 @@ button.ng { background: #432428; border-color: var(--ng); }
 select { font: inherit; background: #262a38; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 #score { font-size: 18px; font-weight: 700; }
 /* phone (user 2026-11-29: iPhone でもできる UI): one column, the board sized to the screen, the choices right under it */
+/* building the right board with pieces: on a computer only (user 2026-11-30: PC の場合は組めるように; phones send a .ttr) */
+@media (max-width: 760px), (pointer: coarse) { .pcOnly { display: none !important; } }
 @media (max-width: 760px) {
   body { font-size: 14px; }
   main { flex-direction: column; flex-wrap: nowrap; padding: 8px 16px; gap: 8px; }
@@ -90,7 +92,7 @@ select { font: inherit; background: #262a38; color: var(--text); border: 1px sol
       <div class="row" style="margin-top:6px"><input id="fixName" maxlength="60" placeholder="正しい名前" style="flex:1;font:inherit;padding:6px;background:#262a38;color:var(--text);border:1px solid var(--line);border-radius:6px"></div>
       <div class="row" style="margin-top:6px"><input id="fixNote" maxlength="400" placeholder="メモ(どこが違うか、fumen の URL など)" style="flex:1;font:inherit;padding:6px;background:#262a38;color:var(--text);border:1px solid var(--line);border-radius:6px"></div>
       <div class="row" style="margin-top:6px"><label class="dim" style="flex:1">正しく組んだリプレイ(.ttr)を添付: <input type="file" id="fixTtr" accept=".ttr,.ttrm"></label></div>
-      <div class="row" style="margin-top:6px"><button id="fixBuild" style="display:none">ミノで正しい盤面を組む</button><button id="fixUndo" style="display:none">1手戻す</button><button id="fixSend">修正を送る</button></div>
+      <div class="row" style="margin-top:6px"><button id="fixBuild" class="pcOnly">ミノで正しい盤面を組む</button><button id="fixUndo" class="pcOnly">1手戻す</button><button id="fixSend">修正を送る</button></div>
       <div class="dim" id="fixHelp" style="display:none">左の盤面でキー操作: <span class="plHelp"></span>(感度とキーはテンプレ検索ページの「操作設定」で変えられます)</div>
       <div class="dim" id="fixMsg"></div>
     </div>
