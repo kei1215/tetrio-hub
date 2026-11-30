@@ -507,7 +507,8 @@ function draw(st) {
 // choices are never the same template (user 2026-11-29: アルバトロスSP その2 / その3 / その4 が並ぶ)
 // similar ones count as one too (user 2026-11-30: 似てる種類のものはクイズの時に出さないでほしい): DT砲 / DT砲2号,
 // Neo DDT System / Neo DDT System 2, Godspin / Center Godspin, and the English names' "/ derivation" part
-const base = (n) => n.replace(/ その\d+$/, "").replace(/ \/ .*$/, "").replace(/\s*\d+号?$/, "").replace(/^(Center|New) /, "");
+// "v1 / v2 / v3" are different setups (user 2026-11-30: メカニカルTSDv数字はだいぶ違うからきちんと表示): the version number stays
+const base = (n) => n.replace(/ その\d+$/, "").replace(/ \/ .*$/, "").replace(/(?<![vV])\s*\d+号?$/, "").replace(/^(Center|New) /, "");
 function pickChoices(t) {
   const others = [...new Set(TPL.map((x) => base(nameOf(x))))].filter((n) => n !== base(nameOf(t))).sort(() => Math.random() - 0.5).slice(0, 3);
   return [base(nameOf(t)), ...others].sort(() => Math.random() - 0.5);
