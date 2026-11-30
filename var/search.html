@@ -508,7 +508,7 @@ function draw(st) {
 // similar ones count as one too (user 2026-11-30: 似てる種類のものはクイズの時に出さないでほしい): DT砲 / DT砲2号,
 // Neo DDT System / Neo DDT System 2, Godspin / Center Godspin, and the English names' "/ derivation" part
 // "v1 / v2 / v3" are different setups (user 2026-11-30: メカニカルTSDv数字はだいぶ違うからきちんと表示): the version number stays
-const base0 = (n) => n.replace(/ その\d+$/, "").replace(/ \/ .*$/, "").replace(/(?<![vV])\s*\d+号?$/, "").replace(/^(Center|New) /, "");
+const base0 = (n) => n.replace(/ その\d+$/, "").replace(/ \/ .*$/, "").replace(/(?<![vV])\s*\d+号?$/, (m, i, str) => (/^(DT砲|Double Triple Cannon)/.test(str) ? m : "")) /* user 2026-11-30: DT砲2号 is its own answer */.replace(/^(Center|New) /, "");
 // user 2026-11-30: TKI と TKIパフェ は途中まで同じ形で区別できない → パフェ無し版があれば同じ答えにまとめる
 let BASES = null; // keyed by QMODE + TPL
 const base = (n) => { const b = base0(n); if (!/パフェ$/.test(b)) return b; if (!BASES || BASES.k !== QMODE || BASES.t !== TPL) { BASES = new Set(TPL.map((t) => base0(nameOf(t)))); BASES.k = QMODE; BASES.t = TPL; } const c = b.replace(/パフェ$/, ""); return BASES.has(c) ? c : b; };
