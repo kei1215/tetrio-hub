@@ -50,7 +50,8 @@
   game._rlKey=window.LocalRLCore.sharedKey(game._rlState,window.LocalRLCore.key(game._localLearningMode,game.options?.zenith_mods||[]));
 
   let stopped=false,moves=0,plans=0,lastError='',lastFrame=-1,lastSync=-1;
-  const speed=()=>Math.max(.1,Math.min(20,Number(localStorage.getItem('qp-local-bot-pps'))||1));
+  // v5.35 (user: Butter 40L は最適化の最高速度を出してほしい): Butter 40L ignores the PPS setting and goes as fast as its keys allow
+  const speed=()=>/^va-tree-(40l|blitz-)/.test(game._aiEngine||'')?20:Math.max(.1,Math.min(20,Number(localStorage.getItem('qp-local-bot-pps'))||1));
   const tick=window.LocalTestQP.drive(game,speed);
   const status=(state,message='')=>{
    const detail={state,message,plans,moves,error:lastError,profile:profile.id||'',at:Date.now()};

@@ -8,7 +8,10 @@
 (function(root){
  const ROT={rotateCW:1,rotateCCW:-1,rotate180:2};
  function snap(f){return {x:f.x,y:f.y,r:f.r,flags:f.flags,kick:f.kick,locking:f.locking,lockresets:f.lockresets,rotresets:f.rotresets,hy:f.hy,irs:f.irs,keys:f.keys,safelock:f.safelock,skip:Array.isArray(f.skip)?f.skip.slice():f.skip}}
- function makeIO(engine,state){
+ function makeIO(engine,state,slam=false){
+  // v5.35 (user: 高重力耐性が全くない): slam = gravity of a row a frame or more (BLITZ level 10+: ~68 rows a frame with
+  // gravitymay20g off, so Is20G() is false): every key ends on the floor, like 20G
+  const fall=()=>slam||fm.Is20G?.();
   const fm=engine.fm,bm=engine.bm;
   const get=()=>snap(state.falling);
   const set=s=>{const f=state.falling;Object.assign(f,s);if(Array.isArray(s.skip))f.skip=s.skip.slice();bm.ClearIsLegalAtPosMemo()};
@@ -16,13 +19,13 @@
   const grounded=()=>{const f=state.falling;return !legal(f.x,Math.ceil(f.y)+1,f.r)&&!legal(f.x,f.y+1,f.r)};
   const apply=key=>{
    const f=state.falling,before=f.x+':'+f.y+':'+f.r;
-   if(key in ROT){fm.Rotate(ROT[key]);bm.ClearIsLegalAtPosMemo()}
+   if(key in ROT){fm.Rotate(ROT[key]);bm.ClearIsLegalAtPosMemo();if(slam){fm.SlamToFloor();bm.ClearIsLegalAtPosMemo()}}
    else if(key==='sonicDrop'){fm.ClearFlags(63|64);fm.SlamToFloor();bm.ClearIsLegalAtPosMemo()}
    else{
     const dx=key==='moveRight'?1:key==='moveLeft'?-1:0;
     if(!dx||!legal(f.x+dx,f.y,f.r))return false;
     f.x+=dx;f.lockresets++;f.locking=0;fm.ClearFlags(63|64);bm.ClearIsLegalAtPosMemo();
-    if(fm.Is20G?.())fm.SlamToFloor();
+    if(fall()){fm.SlamToFloor();bm.ClearIsLegalAtPosMemo()}
    }
    return f.x+':'+f.y+':'+f.r!==before;
   };
@@ -31,7 +34,7 @@
  /* options: allow180, allowDrop (soft drop usable), maxKeys, maxNodes.
     Returns [{path,x,y,r,spin,flags,keys}] (y is the integer row). */
  function generate(engine,state,options={}){
-  const io=makeIO(engine,state),start=io.get();
+  const io=makeIO(engine,state,!!options.slam);if(options.slam){state.falling.__s0=io.get();engine.fm.SlamToFloor();engine.bm.ClearIsLegalAtPosMemo()}const start=io.get(),orig=options.slam?state.falling.__s0:start;if(options.slam)delete state.falling.__s0;
   const allow180=options.allow180!==false,allowDrop=options.allowDrop!==false;
   // Keys after the first drop (tucks / spins). Three covers TSD/TST/STSD and
   // S/Z/L/J spins; longer floor walks are rare and cost most of the search.
@@ -77,7 +80,7 @@
     ground.push({s:io.get(),path,tail:node.tail+1});
    }
   }
-  io.set(start);
+  io.set(orig);
   return out;
  }
  /* Split a path into executable steps. A run of equal horizontal moves is a
@@ -103,8 +106,8 @@
  }
  /* Replay a path natively from the current falling state, returning the
     per-key trace (position after each key, plus wall flag after moves). */
- function trace(engine,state,path){
-  const io=makeIO(engine,state),start=io.get(),out=[];
+ function trace(engine,state,path,slam=false){
+  const io=makeIO(engine,state,slam),start=io.get(),out=[];if(slam){engine.fm.SlamToFloor();engine.bm.ClearIsLegalAtPosMemo()}
   for(const key of path){
    if(!io.apply(key)){io.set(start);return null}
    const f=state.falling,item={x:f.x,y:Math.ceil(f.y),r:f.r,spin:!!(f.flags&8)};

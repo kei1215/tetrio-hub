@@ -13,6 +13,9 @@
   window.LocalStartRL = async (mode, profileId, speed = 1, mods = [], firstTo = 1, controller = 'bot', engine = null) => {
     const profile = window.LocalBotLearning?.getProfile?.(profileId);
     if (!profile) throw Error('保存AIを選択してください');
+    // v5.35 (user: 開幕謎に止まってた): the first game after start began while the outside AI's worker was still loading
+    // (~11 s), and the BOT waited at the spawn. Load it before the game starts (a later game finds it loaded at once).
+    if (engine && controller === 'bot') { try { await window.LocalExternalAI?.load?.(engine, 0); } catch (error) { console.warn(error); } }
     const launch = await waitForLauncher();
     const game = await launch({ mode, profileId, mods, firstTo, controller });
     if (!game) throw Error('ローカルゲームを開始できませんでした');

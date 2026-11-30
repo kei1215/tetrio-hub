@@ -69,7 +69,7 @@
    await new Promise((resolve, reject) => { const tag = document.createElement('script'); tag.src = url; tag.onload = resolve; tag.onerror = () => reject(Error('外部AIのスクリプトを実行できません: ' + pkg.name)); document.head.appendChild(tag); });
   } finally { URL.revokeObjectURL(url); pendingFiles = null; pendingScript = null; }
  }
- const STD_BUTTER = /^va-tree(-v[23])?$/, stale = new Set();
+ const STD_BUTTER = /^va-tree(-v[23]|-40l|-blitz-pc|-blitz-ws)?$/, stale = new Set();
  function register(def) {
   if (!def || !/^[a-z0-9_-]{1,32}$/.test(String(def.id || '')) || typeof def.create !== 'function') throw Error('外部AIの登録が不正です(id と create が必要)');
   // A def that brings its own files / script (the built-in CC2) keeps them, even when it
@@ -178,7 +178,7 @@ onmessage = async (e) => { const m = e.data;
 
  // ---- BOT hook ----
  // Native board: rows top-first. Engines: 40 rows, row 0 = bottom.
- function inputOf(base, width, real, game) {
+ function inputOf(base, width, real, game, opts) {
   const g = base.game, H = g.board.length, board = [];
   // v5.19 (user: 幅が何でも動かせるように): Butter gets the real width; other engines a 10-wide board (outside cells filled).
   const BW = (g.board[0] || []).length || 10, CW = width === 'real' ? BW : 10;
@@ -195,7 +195,11 @@ onmessage = async (e) => { const m = e.data;
     pcAttack: g.setoptions?.allclears === false ? 0 : Number(g.setoptions?.allclear_garbage ?? 5), pcB2B: g.setoptions?.allclears === false ? 0 : Number(g.setoptions?.allclear_b2b ?? 1) },
    // the opponent (user 2026-11-28: もう勝てると思ったら B2B を切る): stack height and garbage waiting for them; Butter breaks
    // its B2B when the released charge fills what is left of their board
-   opponent: oppOf(game) };
+   // v5.35: gravity in rows a frame (Butter plans 20G-style moves from 0.5 G)
+   gravity: Number(opts?.gravity) || 0,
+   opponent: oppOf(game),
+   // v5.35: lines still to clear in 40 LINES (Butter stops building a quad for the last 1-3)
+   linesLeft: (() => { const o = game?.options || {}; if (o.zenith || o.objective_type !== 'lines') return undefined; const n = Number(o.objective_count ?? 40) - (Number(g.stats?.lines) || 0); return n > 0 ? n : undefined; })() };
  }
  function oppOf(game) {
   try { const peer = game?._localTLPeer, ps = peer?.state; if (!ps || !peer.isPlaying?.()) return undefined;
@@ -219,7 +223,7 @@ onmessage = async (e) => { const m = e.data;
    if (lvl === 'max') { try { queue = (game.ejectState?.()?.game?.bag || []).slice(0, 13); } catch {} if (!queue || queue.length < shown.length) queue = shown; }
    else if (lvl === 'easy' || lvl === 'normal') queue = shown.slice(0, lvl === 'easy' ? 1 : 3);
   }
-  const input = inputOf(base, butter ? 'real' : null, queue, game), job = bot.begin(input);
+  const input = inputOf(base, butter ? 'real' : null, queue, game, opts), job = bot.begin(input);
   if (job.spec) stats.spec = (stats.spec || 0) + 1;
   let out, early = false, specDone = false;
   // the board this move leaves (v5.30, see speculate): pieces from the real bag, B2B / combo the way the game counts them
@@ -257,7 +261,9 @@ onmessage = async (e) => { const m = e.data;
    external: true,
    // Butter (anytime search): bot-ai may stop it at the PPS clock once it has a move (v5.29)
    anytime: butter, get ready() { try { return !!job.result(); } catch { return false; } },
-   get done() { return job.done; }, get spent() { return job.spent || 0; },
+   // v5.35 (user: 40Lたまに止まる): a move taken at the clock (stop) starts the next speculative search, which makes this job
+   // stale: job.done then never turned true and the piece hung until its lock deadline (~17 s). Once a move is taken, done.
+   get done() { return job.done || (early && !!out); }, get spent() { return job.spent || 0; },
    // A non-realtime caller (step(1e9) in one synchronous loop) gets the full search.
    step(ms = 4) { return job.step(ms >= 1e6 ? 1e6 : Math.max(ms, 6)); },
    // An early finish with too little search returns no move (Cold Clear 2 needs

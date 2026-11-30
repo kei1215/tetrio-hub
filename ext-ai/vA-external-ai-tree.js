@@ -3445,13 +3445,47 @@
   };
   var V2 = { b2bRoom: 3, digOnlySpecial: true, b2bBreak: 600, breakSafe: 15, breakRen: 4, renSwitch: 60, tankMin: 3, tankNeed: true, cancelSpin: 60, digSpecial: 40, surgeKeep: 1, b2bCap: 1e9, spinLink: 200, tssNoDig: -60, tMiniAny: -300, spinSlot: [0, 120, 180, 220], tStack: -100, wastedI: -200, tMini2: true, renT: 150, renTPlain: -100, renHoldT: -200, coverGarb: -300 };
   var V3 = { ...V2, tplW: 30, tplDone: 300, tplMin: 0.7 };
-  var VARIANTS = EMBED ? [[EMBED.id, EMBED.label, {}, true]] : [["va-tree", "Butter v1", {}, false], ["va-tree-v2", "Butter v2", V2, false], ["va-tree-v3", "Butter v3", V3, true]];
+  var BLITZ_PC = {
+    pcLoop: true,
+    tspin: [0, -200, -200, -200],
+    tslot: [0, 0, 0, 0],
+    allSpin: -200,
+    spinSlot: null,
+    tplW: 0,
+    tplDone: 0,
+    b2bClear: 0,
+    b2bBreak: 0,
+    comboW: 0,
+    renQuad: 0,
+    height: -120,
+    topHalf: -400,
+    cavity: -600,
+    overhang: -200,
+    covered: -60,
+    wellDepth: 0,
+    maxWell: 0,
+    wellColumn: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    clear: [0, -60, -40, -20, 0],
+    clear1: 0,
+    clear2: 0,
+    clear3: 0,
+    wastedT: 0,
+    tMiniSolo: 0
+  };
+  var BLITZ_WS = { ...V3, midRe: "LST", noPC: true, allSpin: -200, clear: [0, -700, -600, -500, 450], clear1: -300, clear2: -250, clear3: -200, tspin: [0, 200, 520, 700], b2bBreak: 2e3, comboW: 0, renQuad: 0, tMiniSolo: -400 };
+  var VARIANTS = EMBED ? [[EMBED.id, EMBED.label, {}, true]] : [["va-tree", "Butter v1", {}, false], ["va-tree-v2", "Butter v2", V2, false], ["va-tree-v3", "Butter v3", V3, true], ["va-tree-40l", "Butter 40L", {}, false], ["va-tree-blitz-pc", "Butter vBlitz PC", BLITZ_PC, true], ["va-tree-blitz-ws", "Butter vBlitz wabisabi", BLITZ_WS, true]];
   if (import_ai_tree_planner.default.setTemplates) import_ai_tree_planner.default.setTemplates(MIDS.filter((m) => !BAN.test(m[0])));
   var SPRINT = {
+    maxTail: 0,
     wellColumn: [-400, -400, -400, -400, -400, -400, 400, -400, -400, -400],
     clear: [0, -800, -700, -600, 900],
-    height: -80,
-    wellDepth: 120,
+    height: -40,
+    wellDepth: 180,
+    topHalf: 0,
+    cavity: -1e3,
+    cavitySq: -50,
+    overhang: -400,
+    covered: -100,
     tspin: [0, -300, -300, -300],
     tslot: [0, 0, 0, 0],
     allSpin: 0,
@@ -3474,6 +3508,7 @@
     wastedI: 0,
     tMiniAny: 0
   };
+  var SPRINT_END = { clear: [0, 900, 950, 1e3, 1e3], wellColumn: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], wellDepth: 0 };
   var MIDBOOKS = (() => {
     const out = [];
     for (const [name, s] of MIDS) {
@@ -3562,7 +3597,7 @@
       };
       const V3LIB = TPLS && !EMBED ? opener_lib_default.filter((o) => bottomHoles(o) < 4 && kindOf(o)).flatMap((o) => [{ ...o, mirror: false }, { ...o, name: o.name + " (\u53CD\u8EE2)", mirror: false, rows: o.rows.map(rev), empty: (o.empty || []).map(rev), book: revBook(o.book) }]) : null;
       const pickOpener = (input) => {
-        const seq = [input.current, ...input.queue || []].filter(Boolean), tried = /* @__PURE__ */ new Set(), all = V3LIB.slice().sort(() => Math.random() - 0.5);
+        const seq = [input.current, ...input.queue || []].filter(Boolean), tried = /* @__PURE__ */ new Set(), all = V3LIB.filter((o) => (!opts.pcLoop || kindOf(o) === "pc") && (!opts.midRe || new RegExp(opts.midRe).test(o.name))).sort(() => Math.random() - 0.5);
         const short = input.opponent ? all.filter((o) => (o.book || []).length <= 9) : [], order = short.concat(all);
         for (const strict of [true, false]) {
           tried.clear();
@@ -3580,6 +3615,8 @@
       const openersNow = () => V3LIB ? v3open ? [v3open] : null : like.openers;
       return {
         begin(input) {
+          if (ID === "va-tree-40l" && input && input.mode !== "40l") input = { ...input, mode: "40l" };
+          if (/^va-tree-blitz-/.test(ID) && input && input.mode !== "blitz") input = { ...input, mode: "blitz" };
           import_ai_spin_planner.default.setTables(TABLES);
           const H2 = Math.max(40, (input.board || []).length);
           const BW = Math.max(2, Math.min(30, Number(input.width) || 10));
@@ -3645,15 +3682,20 @@
             }
           }
           let fixed = null;
+          const SLAM = Number(input.gravity) >= (Number(globalThis.__SLAMG) || 0.5);
+          try {
+            import_ai_spin_planner.default.useRules({ allow180: true, slam: SLAM });
+          } catch {
+          }
           {
-            const pcHigh = Number(input.rules && input.rules.pcAttack) >= 10;
+            const pcHigh = !!opts.pcLoop || !opts.noPC && Number(input.rules && input.rules.pcAttack) >= 10;
             let top = 0;
             for (let y = 0; y < H2; y++) if (board[y].some(Boolean)) {
               top = H2 - y;
               break;
             }
             if (top > 8) pcChase = false;
-            if (V3LIB && !input.human && !tplDanger && input.mode !== "40l" && (pcHigh || pcChase) && fireLeft === 0 && top <= 6) {
+            if (V3LIB && !input.human && !tplDanger && input.mode !== "40l" && !opts.noPC && (pcHigh || pcChase) && fireLeft === 0 && top <= 6) {
               const known = [input.current, ...input.queue || []].filter(Boolean).map((t) => String(t).toLowerCase()), bb = board.map((r) => r.map(Boolean)).reverse();
               const free = (m) => m.cells.every(([x, y]) => !bb[y] || !bb[y][x]);
               let mv = null;
@@ -3686,14 +3728,15 @@
               }
             } else pcMoves = null;
           }
-          if (!fixed && input.mode !== "40l" && (V3LIB || TPLS && opts.tplOnly && opts.tplOnly.length) && !input.human && !tplDanger && !v3open && fireLeft === 0 && !pcChase && MIDBOOKS.length && !globalThis.__noMidTpl) {
+          if (!fixed && input.mode !== "40l" && (V3LIB || TPLS && opts.tplOnly && opts.tplOnly.length) && !input.human && !tplDanger && !v3open && fireLeft === 0 && !pcChase && !opts.pcLoop && MIDBOOKS.length && !globalThis.__noMidTpl) {
             const bb = board.map((r) => r.map(Boolean)).reverse(), at = (x, y) => y < 0 ? true : !!(bb[y] && bb[y][x]);
             let top = 0;
             for (let y = 0; y < bb.length; y++) if (bb[y].some(Boolean)) top = y + 1;
             if (top > 0 && top <= 12) {
               const known = [input.current, ...input.queue || []].filter(Boolean), cand = [];
               const onlyMid = opts.tplOnly ? new Set(opts.tplOnly) : null;
-              for (const t of MIDBOOKS) if (!onlyMid || onlyMid.has(t.name.replace(/ \(反転\)$/, ""))) for (let oy = 0; oy <= top && oy + t.h <= 14; oy++) {
+              const midRe = opts.midRe ? new RegExp(opts.midRe) : null;
+              for (const t of MIDBOOKS) if ((!onlyMid || onlyMid.has(t.name.replace(/ \(反転\)$/, ""))) && (!midRe || midRe.test(t.name))) for (let oy = 0; oy <= top && oy + t.h <= 14; oy++) {
                 if (badOpen.has("\u9014\u4E2D: " + t.name)) break;
                 if (t.free.some(([x, y]) => at(x, oy + y)) || t.base.some(([x, y]) => !at(x, oy + y))) continue;
                 let have = t.base.length, n = t.base.length, ok = true;
@@ -3812,7 +3855,14 @@
             { ...opts, ...like, ...fol0, ...fol, ...fol0.followKind || fol.followBias ? { maxTail: 5 } : {}, ...keepTpl ? { tplKeep: keepTpl } : {}, openers: openersNow(), openLive: live && !!openersNow(), ...midKeep && !tplDanger ? (() => {
               const K = Number(globalThis.__MIDK) || 2, nm = midKeep.replace(/ \(反転\)$/, "");
               return { tplOnly: [nm], tplKeep: nm, tplMin: 0, tplW: (opts.tplW || 30) * K, tplDone: (opts.tplDone || 300) * K };
-            })() : {}, ...tplDanger ? { tplW: 0, tplDone: 0, tplKeep: null } : {}, ...input.human ? { maxTail: 2, pickBeta: 0 } : {}, ...input.rules || {}, ...input.opponent ? { oppRoom: Math.max(0, 20 - (Number(input.opponent.height) || 0) - (Number(input.opponent.incoming) || 0)) } : {}, ...input.mode === "40l" ? { ...SPRINT, ...globalThis.__SPRINT_OVR || {} } : {}, holeSlot: !!globalThis.__holeSlot, holeK: Number(globalThis.__HOLEK) || 1, ms: 1e9, maxIters: input.human ? itersHuman : itersOf(input), incoming: inc, gRows: g, seed: (Date.now() & 65535) + 1 }
+            })() : {}, ...tplDanger ? { tplW: 0, tplDone: 0, tplKeep: null } : {}, ...input.human ? { maxTail: 2, pickBeta: 0 } : {}, ...input.rules || {}, ...opts.pcLoop ? { pcAttack: Math.max(10, Number(input.rules && input.rules.pcAttack) || 0) } : {}, ...opts.noPC ? { pcAttack: 0, pcB2B: 0 } : {}, ...input.opponent ? { oppRoom: Math.max(0, 20 - (Number(input.opponent.height) || 0) - (Number(input.opponent.incoming) || 0)) } : {}, ...input.mode === "40l" ? { ...SPRINT, ...input.linesLeft > 0 && (input.linesLeft <= 4 || (() => {
+              let t = 0;
+              for (let y = 0; y < H2; y++) if (board[y] && board[y].some(Boolean)) {
+                t = H2 - y;
+                break;
+              }
+              return t >= input.linesLeft;
+            })()) ? SPRINT_END : {}, ...globalThis.__SPRINT_OVR || {} } : {}, slam: SLAM, holeSlot: !!globalThis.__holeSlot, holeK: Number(globalThis.__HOLEK) || 1, ms: 1e9, maxIters: input.human ? itersHuman : SLAM ? Math.min(itersOf(input), Number(globalThis.__SLAMITERS) || 400) : itersOf(input), incoming: inc, gRows: g, seed: (Date.now() & 65535) + 1 }
           );
           const conv = (p) => {
             if (!p) return null;

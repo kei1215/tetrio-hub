@@ -109,7 +109,7 @@
  function timing(game){const f=game.state.falling,e=game.source.self,gravity=Math.max(0,Number(e.fm.GetEffectiveGravity?.()??game.state.g)||0),lock=Math.max(0,Number(game.options?.locktime??30)-Number(f.locking||0));if(!gravity)return {total:Infinity,lock,urgent:false};
   const board=game.state.board,definition=e.fm.GetPieceDefinition(f.type,f.r);let distance=0;
   if(definition){outer:for(let n=1;n<=board.length;n++){for(const [dx,dy]of definition.data){const x=f.x+dx-definition.dx,y=Math.ceil(f.y)+dy-definition.dy+n;if(x<0||x>=board[0].length||y>=board.length||y>=0&&board[y][x]!==null)break outer}distance=n}}
-  const total=distance/gravity+lock;return {total,lock,urgent:total<80};
+  const total=distance/gravity+lock;return {total,lock,distance,urgent:total<80};
  }
  function attackTiming(game,target,strategy,frame,ready){
   if(game._aiMimicTiming||!game._localTLMatch||game._aiAttackTiming===false||!target?.features?.[0])return {hold:false,urgent:false};
@@ -330,6 +330,13 @@
     // A route that touches the floor (soft drop / spin) starts late enough that the piece does
     // not lock by lock delay before its PPS time (that placed spins early). Hard-drop routes
     // wait at their final spot instead.
+    // v5.35 (user: 高重力でPCが組めなくなってる): a route planned for high gravity (every key on the floor) starts on the floor:
+    // the piece is soft dropped there first (it spawns in the air; turning it there kicked it elsewhere) and soft drop stays
+    // held for the whole route, so each key ends on the floor like the plan
+    if(target.slam&&window.LocalAIPlayerSettings?.canUse?.(game,'softDrop')!==false&&game._aiAllowSoftDrop!==false){
+     if(!game.state.inputSoftdrop)game.source.Push('keydown',{key:'softDrop',subframe:0});
+     if(!ex.started&&Number(timing(game).distance)>0){game._localBotIntent='高重力: 着地待ち';return}
+    }
     if(!ex.started){
      if(!sync&&ex.steps.some(s=>s.kind==='drop')){const est=ex.steps.length*2+12;if(frame<dueFrame-est-12&&deadline.total>est+30){game._localBotIntent='PPS待ち（接地する経路）';return}}
      ex.started=true;
@@ -338,7 +345,7 @@
     if(ex.pending){
      const step=ex.pending;
      if(step.kind==='tap'){
-      if(!matches(step.to,ex.grounded&&step.key.startsWith('rotate'))){fail('入力 '+step.key);return}
+      if(!matches(step.to,ex.grounded&&step.key.startsWith('rotate'))){(game._routeMiss??=[]).length<40&&game._routeMiss.push({key:step.key,at:{x:f.x,y:Math.ceil(f.y),r:f.r},to:step.to,i:ex.i,path:target.path.join(',')});fail('入力 '+step.key);return}
       ex.pending=null;ex.i++;
      }else if(step.kind==='hold'){
       ex.wait++;

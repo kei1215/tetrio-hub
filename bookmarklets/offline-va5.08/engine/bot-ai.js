@@ -417,8 +417,10 @@
   // native scripts per candidate and, in real time, only 3-6 of ~200 enumerated
   // candidates were ever evaluated before the PPS deadline.
   const allowDrop=()=>game._aiAllowSoftDrop!==false&&window.LocalAIPlayerSettings?.canUse?.(game,'softDrop')!==false;
+  // v5.35: a row a frame or more = every key ends on the floor (BLITZ level 10+), in the move list and in the replay below
+  const slamNow=()=>{try{return Number(engine.fm.GetEffectiveGravity?.()??base.game.g??0)>=1}catch{return false}};
   function movegen(spins){
-   return LocalAIMoveGen.generate(engine,sandbox.state,{allow180:sandbox.options?.allow180!==false&&rules0.allow180,allowDrop:allowDrop(),maxKeys:settings.humanActive?8:10,maxNodes:settings.humanActive?900:1600})
+   return LocalAIMoveGen.generate(engine,sandbox.state,{slam:slamNow(),allow180:sandbox.options?.allow180!==false&&rules0.allow180,allowDrop:allowDrop(),maxKeys:settings.humanActive?8:10,maxNodes:settings.humanActive?900:1600})
     .filter(p=>spins||!p.spin);
   }
   function quickPlacement(p,state,type,ctx){
@@ -462,7 +464,9 @@
     }
    }
    restore(snapshot);
-   if(prefer)for(const lane of lanes)for(const c of lane)if(c.quick&&!!c.hold===prefer.hold&&cellKey(c.type,c.x,c.y,c.r)===prefer.key){c.quick.score+=1e5+(!!c.spin===!!prefer.spin?50:0)-(c.path?.length||0);c.planned=true}
+   // v5.35 (user 2026-11-30: Tのminispin無駄すぎる / ウォーロック以外でライン消さないなら一切意味ない): an outside AI's placement that
+   // clears no line is played by its keys without a spin (a route not ending in a turn) when there is one; a spin only with a clear (or Warlock)
+   if(prefer)for(const lane of lanes)for(const c of lane)if(c.quick&&!!c.hold===prefer.hold&&cellKey(c.type,c.x,c.y,c.r)===prefer.key){c.quick.score+=1e5+(!!c.spin===!!(prefer.spin&&(c.quick.lines>0||zeroSpinUseful))?50:0)-(c.path?.length||0);c.planned=true}
    const ordered=lanes.map(lane=>{
     const valid=lane.filter(c=>c.quick).sort((a,b)=>b.quick.score-a.quick.score);
     if(!Number.isFinite(limit))return valid;
@@ -527,7 +531,7 @@
   // placement instead of the spin planner; the native sandbox still checks it and
   // plays its exact keys. Public builds have no LocalExternalAI.
   const makeExt=()=>{try{return LocalExternalAI.planner(game,base,{engine,kickset:String(base.game.setoptions?.kickset||'SRS+'),allow180:rules0.allow180&&sandbox.options?.allow180!==false,
-   slam:Number(engine.fm.GetEffectiveGravity?.()??base.game.g??0)>=1})}catch(error){return null}};
+   slam:Number(engine.fm.GetEffectiveGravity?.()??base.game.g??0)>=1,gravity:Number(engine.fm.GetEffectiveGravity?.()??base.game.g??0)})}catch(error){return null}};
   let extRetry=0;
   if(externalPlan)planner=makeExt();
   // The player's own data steers the plan: templates that fit this board and
@@ -632,9 +636,10 @@
   const playerSpinRate=(()=>{const t=game._aiBehavior?.total;if(!t)return 0;const n=(t.fire||0)+(t.dig||0)+(t.lower||0)+(t.build||0);return n>=20?Math.min(1,(t.spin||0)/n):0})();
   function evaluate(choice,snapshot,root=false){if(choice.spin)game._localSpinAudit.checked++;
    restore(choice.start||snapshot);const before=structuredClone(sandbox.state);
-   const io=LocalAIMoveGen.makeIO(engine,sandbox.state),routeStart={x:sandbox.state.falling.x,r:sandbox.state.falling.r},trace=[];
+   const slamE=slamNow(),io=LocalAIMoveGen.makeIO(engine,sandbox.state,slamE);if(slamE){engine.fm.SlamToFloor();engine.bm.ClearIsLegalAtPosMemo()}const routeStart={x:sandbox.state.falling.x,r:sandbox.state.falling.r},trace=[];
    for(const key of choice.path){
-    if(!io.apply(key))return null;
+    // a drop on a piece already on the floor (high gravity) moves nothing and is not a failure
+    if(!io.apply(key)&&!(key==='sonicDrop'&&slamE))return null;
     const f=sandbox.state.falling,item={x:f.x,y:Math.ceil(f.y),r:f.r};
     if(key==='moveLeft'||key==='moveRight')item.wall=!io.legal(f.x+(key==='moveRight'?1:-1),f.y,f.r);
     trace.push(item);
@@ -701,7 +706,7 @@
    const origGeo=geometry(snapshot.game.board),endGeo=geometry(after.board);
    const edgeBefore=edgeAccess(snapshot.game.board),edgeAfter=edgeAccess(after.board);
    const structuralRisk=-Math.max(0,slotCredit)*20+Math.max(0,endGeo.holes-origGeo.holes)*20+Math.max(0,holeDamage(after.board)-holeDamage(snapshot.game.board))*4+Math.max(0,edgeAfter.risk-edgeBefore.risk)*1.5;
-      const result={...choice,structuralRisk,edgeAccess:edgeAfter,clearedRows,boardRows:before.board.length,route,routeStart:{x:before.falling.x,r:before.falling.r},type:before.falling.type,cells,pre,final,spinSteps,spinTrace,trace:spinTrace,path:route,features,input,score,snapshot:LocalAIInformation.after(sandbox.ejectState(),choice.start||snapshot),spin,nativeSpinClear,depth:1};return result;
+      const result={...choice,slam:slamE,structuralRisk,edgeAccess:edgeAfter,clearedRows,boardRows:before.board.length,route,routeStart:{x:before.falling.x,r:before.falling.r},type:before.falling.type,cells,pre,final,spinSteps,spinTrace,trace:spinTrace,path:route,features,input,score,snapshot:LocalAIInformation.after(sandbox.ejectState(),choice.start||snapshot),spin,nativeSpinClear,depth:1};return result;
   }
   function planAt(root,index){let plan=root;for(let i=0;i<index&&plan;i++)plan=plan.nextPlan||plan.next;return plan}
   // v5.19 (user: 置きミスの項目を抹消して): no AI ever misdrops on purpose (the Tab option and the outside-AI strength slip are gone).
