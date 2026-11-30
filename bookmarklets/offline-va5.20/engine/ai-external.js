@@ -69,7 +69,7 @@
    await new Promise((resolve, reject) => { const tag = document.createElement('script'); tag.src = url; tag.onload = resolve; tag.onerror = () => reject(Error('外部AIのスクリプトを実行できません: ' + pkg.name)); document.head.appendChild(tag); });
   } finally { URL.revokeObjectURL(url); pendingFiles = null; pendingScript = null; }
  }
- const STD_BUTTER = /^va-tree(-v[23]|-40l|-blitz-pc|-blitz-ws)?$/, stale = new Set();
+ const STD_BUTTER = /^va-tree(-v[23]|-40l|-40l-pc|-blitz-pc|-blitz-ws)?$/, stale = new Set();
  function register(def) {
   if (!def || !/^[a-z0-9_-]{1,32}$/.test(String(def.id || '')) || typeof def.create !== 'function') throw Error('外部AIの登録が不正です(id と create が必要)');
   // A def that brings its own files / script (the built-in CC2) keeps them, even when it
@@ -197,6 +197,13 @@ onmessage = async (e) => { const m = e.data;
    // its B2B when the released charge fills what is left of their board
    // v5.35: gravity in rows a frame (Butter plans 20G-style moves from 0.5 G)
    gravity: Number(opts?.gravity) || 0,
+   // v5.39 (user: シード見ていいから40L10PCもできるようにしてほしい): 40 LINES gives the whole piece order (the queue, then the next
+   // bags from the game's seeded RNG: Park-Miller, 7-bag shuffle), for Butter 40L 10PC
+   seedQueue: (() => { try { const o = game?.options || {}; if (o.zenith || o.objective_type !== 'lines' || (o.bagtype && o.bagtype !== '7-bag')) return undefined; const st = game?.ejectState?.()?.game || g;
+    let t = Number(st.rng); if (!Array.isArray(st.bag) || !(t > 0)) return undefined; const out = st.bag.map(p => lower(p?.type || p));
+    const nf = () => { t = 16807 * t % 2147483647; return (t - 1) / 2147483646; };
+    while (out.length < 130) { const a = ['z', 'l', 'o', 's', 'i', 'j', 't']; for (let i = a.length - 1; i > 0; i--) { const r = Math.floor(nf() * (i + 1)); [a[i], a[r]] = [a[r], a[i]]; } out.push(...a); }
+    return out; } catch { return undefined; } })(),
    // v5.37 (user: 裏DUOで相手が死にそうなら火力を送るの止める): reverse DUO (attacks go to the partner) with the partner down, high or
    // about to take a lot: Butter clears nothing and survives (see package-entry.js holdFire)
    holdFire: (() => { try { const o = game?.options || {}; if (!(o.zenith_mods || []).includes('duo_reversed')) return undefined; const ally = game?.source?.self?.zthm?.duoOtherSideGame, as = ally?.state; if (!as) return undefined;
@@ -246,7 +253,9 @@ onmessage = async (e) => { const m = e.data;
    if (p.usedHold) { if (hold) { hold = input.current; cur = q.shift(); } else { hold = input.current; q.shift(); cur = q.shift(); } } else cur = q.shift();
    const prevClear = !!game._extLastClear; game._extLastClear = lines > 0;
    const b2b = lines ? (lines >= 4 || p.spin ? input.b2b + 1 : 0) : input.b2b, combo = lines ? (prevClear ? input.combo + 1 : 0) : 0;
-   try { bot.speculate({ ...input, board: kept, current: cur, hold, queue: q.slice(0, 13), b2b, combo }); } catch {}
+   // v5.39: the seed order and lines left move on with it (Butter 40L 10PC)
+   const used = p.usedHold && !input.hold ? 2 : 1, seedQueue = input.seedQueue ? input.seedQueue.slice(used) : undefined, linesLeft = input.linesLeft != null ? input.linesLeft - lines : undefined;
+   try { bot.speculate({ ...input, board: kept, current: cur, hold, queue: q.slice(0, 13), b2b, combo, seedQueue, linesLeft }); } catch {}
   };
   const convert = () => {
    if (out !== undefined) return out;

@@ -163,6 +163,8 @@
  // Board after the garbage lines already rising (their holes are known).
  function futureKey(state){const en=state?.garbageareentries||[],b=state?.board;if(!en.length||!b)return boardKey(b);const W=b[0]?.length||10;
   const rows=en.map(e=>{const r=new Array(W).fill('gb'),c=Number(e.column)||0,z=Math.max(1,Number(e.size)||1);for(let x=c;x<c+z&&x<W;x++)r[x]=null;return r});return boardKey(b.slice(rows.length).concat(rows))}
+ // how many lines the board rose from key a to key b (b = a moved up k rows with new rows under it), else 0
+ function riseOf(a,b){const A=String(a).split('|'),B=String(b).split('|');if(A.length!==B.length)return 0;for(let k=1;k<=Math.min(20,A.length-1);k++){let ok=true;for(let y=0;y+k<A.length&&ok;y++)if(B[y]!==A[y+k])ok=false;if(ok&&A.slice(0,k).every(r=>!r.includes('1')))return k}return 0}
  function boardKey(board){return board?.map(row=>row.map(c=>c===null?'0':'1').join('')).join('|')||''}
  function cachedNextMatches(game,cache){
   if(!cache?.plan?.pre||!cache?.plan?.route||!cache?.state)return false;
@@ -186,7 +188,7 @@
  function mimicAvg(style){if(!style||typeof style!=='object')return 0;if(mimicAvgs.has(style))return mimicAvgs.get(style);const all=style.timings?.all||[];let n=0,t=0;for(const v of all){const x=Number(v);if(x>0){t+=Math.min(600,Math.max(3,x));n++}}const m=n?t/n:0;mimicAvgs.set(style,m);return m}
  function drive(game,getPPS=()=>1){let mimicPiece=-1,mimicInterval=null;let target=null,search=null,lastPiece=-1,lastFrame=-1,attempts=0,lastDropFrame=null,dueFrame=null,pieceStart=0,policyKey='',lastHeldPiece=-1,rotations=0,forecastCache=null;
   const stats=game._localAIStats={plannedDrops:0,matchedDrops:0,mismatchedDrops:0,naturalLocks:0,routeFailures:0,emergencyDrops:0,spinLocks:0,spinRouteMisses:0,spinHeightMisses:0,holdCommands:0,holdPlannedDrops:0,holdBlocked:0,holdFailures:0,holdCandidates:0,holdSelected:0,reusedPlans:0,cacheRejected:0,rootCandidatesChecked:0,futureCandidatesChecked:0,forcedByPPS:0,searchTimeMs:0,searchSlices:0,maxSliceMs:0,budgetSkips:0,humanProtectedFrames:0};let expected=null,commanded=false;
-  const observe=piece=>{if(!expected){if(!commanded)stats.naturalLocks++;commanded=false;return}commanded=false;if(piece.type===expected.type&&piece.x===expected.x&&Math.ceil(piece.y)===expected.y&&piece.r===expected.rotation)stats.matchedDrops++;else stats.mismatchedDrops++;expected=null};game.on?.('lock','local-bot-route-check',observe);
+  const observe=piece=>{if(!expected){if(!commanded)stats.naturalLocks++;commanded=false;return}commanded=false;if(piece.type===expected.type&&piece.x===expected.x&&Math.ceil(piece.y)===expected.y&&piece.r===expected.rotation)stats.matchedDrops++;else{stats.mismatchedDrops++;(stats.misses=stats.misses||[]).push({want:{t:expected.type,x:expected.x,y:expected.y,r:expected.rotation},got:{t:piece.type,x:piece.x,y:Math.ceil(piece.y),r:piece.r}});if(stats.misses.length>20)stats.misses.shift()}expected=null};game.on?.('lock','local-bot-route-check',observe);
   const tick=()=>{
    if(!game.isPlaying()||game.state.pause||game.state.zenith?.incapacitated)return;
    if(game.state.falling.flags&128)return;
@@ -226,7 +228,16 @@
    // v4.8273: the plan is made on the board after the rise (bot-ai), so moving in
    // the air goes on; only a drop waits until the rise is done (see 'drop' below).
    {const bk=futureKey(game.state);if(target&&!target.boardKey)target.boardKey=bk;
-    if(target&&target.boardKey!==bk){releaseKeys(game,target);stats.boardMoved=(stats.boardMoved||0)+1;target=null;search?.dispose?.();search=null;lastPiece=-1}}
+    // v5.39 (user: 裏duoで上昇時butter回転ができなくなってる): in reverse DUO the partner's attacks rise into the board one line at a
+    // time, and every rise threw the plan away, so the piece fell and locked before its turns were done (no rotations). A
+    // plain rise (the same board, k lines higher) with the piece still in the air keeps the plan, k rows higher.
+    if(target&&target.boardKey!==bk){const k=riseOf(target.boardKey,bk),f=game.state.falling;let kept=false;
+     if(k>0&&f&&!target.exec?.grounded){const top=bk.split('|').findIndex(r=>r.includes('1'));
+      if(top<0||top>Math.ceil(f.y)+2){const up=o=>o&&Number.isFinite(o.y)?{...o,y:o.y-k}:o;
+       if(target.final)target.final=up(target.final);if(target.trace)target.trace=target.trace.map(up);
+       if(target.exec){for(const st of target.exec.steps||[])if(st.to)st.to=up(st.to);if(target.exec.pending?.to)target.exec.pending.to=up(target.exec.pending.to)}
+       target.boardKey=bk;stats.riseKept=(stats.riseKept||0)+1;kept=true}}
+     if(!kept){releaseKeys(game,target);stats.boardMoved=(stats.boardMoved||0)+1;target=null;search?.dispose?.();search=null;lastPiece=-1}}}
    if(game.state.stats.piecesplaced!==lastPiece){
     releaseKeys(game,target);
     lastPiece=game.state.stats.piecesplaced;pieceStart=frame;search?.dispose?.();search=null;target=null;
@@ -242,6 +253,8 @@
      if(game._useLocalBotLearning&&!game._aiEngine&&deadline.total<=6){const quick=createSearch({...game,_useLocalBotLearning:false},strategy);target={...quick.step(100).best,fast:true};
       if(!humanActive)search=window.LocalCombatAI.createSearch(game,strategy,{fast:true,rootOnly:true,realtime:true,rootBudget:8,beamWidth:1,stepBudgetMs:1})
      }else search=createSearch(game,strategy,{realtime:true,humanActive,get dueAt(){return sync?(sync.ahead()?Math.max(game.getFrame(),pieceStart+minThink):Infinity):dueFrame},interval,rootBudget:humanActive?Math.min(16,pace.rootBudget):pace.rootBudget,beamWidth:humanActive?2:pace.beamWidth,stepBudgetMs:humanActive?1:pace.stepBudgetMs,maxDepth:Math.min(humanActive?3:pace.maxDepth,Math.max(focusTSpinForGame(game,strategy)?3:1,game._aiDepth==='visible'?1+LocalAIInformation.nextCount(game.options,game._aiNextCount):Number(game._aiDepth)||(interval>=30?3:2)))})
+     // v5.39: the board the plan is made on (a rise while Butter thinks must move the plan too, not be taken as its board)
+     if(search)search._key=futureKey(game.state);
     }
     attempts=0;rotations=0;
    }
