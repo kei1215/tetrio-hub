@@ -78,7 +78,7 @@ select { font: inherit; background: #262a38; color: var(--text); border: 1px sol
     <div class="panel quizOnly pQuiz">
       <div class="choices" id="choices"></div>
       <div id="result"></div>
-      <div class="row" style="margin-top:10px"><button id="next">次の問題</button><button id="again">もう一度見る</button><button id="quit" style="display:none">終了する</button></div>
+      <div class="row" style="margin-top:10px"><button id="next">次の問題</button><button id="again">もう一度見る</button><button id="reset" title="組めない・止まったときに別の積み方で組み直す">盤面リセット</button><button id="report">この問題を報告</button><button id="quit" style="display:none">終了する</button></div>
       <div class="row" style="margin-top:6px"><label><input type="checkbox" id="pcOn" checked> パフェ派生があるテンプレはパフェまで打つ</label></div>
     </div>
     <div class="panel quizOnly">
@@ -508,7 +508,10 @@ function draw(st) {
 // similar ones count as one too (user 2026-11-30: 似てる種類のものはクイズの時に出さないでほしい): DT砲 / DT砲2号,
 // Neo DDT System / Neo DDT System 2, Godspin / Center Godspin, and the English names' "/ derivation" part
 // "v1 / v2 / v3" are different setups (user 2026-11-30: メカニカルTSDv数字はだいぶ違うからきちんと表示): the version number stays
-const base = (n) => n.replace(/ その\d+$/, "").replace(/ \/ .*$/, "").replace(/(?<![vV])\s*\d+号?$/, "").replace(/^(Center|New) /, "");
+const base0 = (n) => n.replace(/ その\d+$/, "").replace(/ \/ .*$/, "").replace(/(?<![vV])\s*\d+号?$/, "").replace(/^(Center|New) /, "");
+// user 2026-11-30: TKI と TKIパフェ は途中まで同じ形で区別できない → パフェ無し版があれば同じ答えにまとめる
+let BASES = null; // keyed by QMODE + TPL
+const base = (n) => { const b = base0(n); if (!/パフェ$/.test(b)) return b; if (!BASES || BASES.k !== QMODE || BASES.t !== TPL) { BASES = new Set(TPL.map((t) => base0(nameOf(t)))); BASES.k = QMODE; BASES.t = TPL; } const c = b.replace(/パフェ$/, ""); return BASES.has(c) ? c : b; };
 function pickChoices(t) {
   const others = [...new Set(TPL.map((x) => base(nameOf(x))))].filter((n) => n !== base(nameOf(t))).sort(() => Math.random() - 0.5).slice(0, 3);
   return [base(nameOf(t)), ...others].sort(() => Math.random() - 0.5);
@@ -519,9 +522,10 @@ function newQuestion() {
   $("fixPanel").style.display = "none"; if (typeof fixBoard !== "undefined") { fixBoard = false; PL.on = false; $("fixHelp").style.display = "none"; } TPL = QMODE === "en" ? ALL : TPLJ; engUsed = QMODE === "en";
   playId++; answered = false; $("result").textContent = ""; $("state").textContent = "AI が組んでいます…";
   let built = null, t = null;
-  for (let k = 0; k < 20 && !built; k++) { t = TPL[Math.floor(Math.random() * TPL.length)]; const use = $("mirror").checked && Math.random() < 0.5 ? flip(t) : t; built = QUIZ.build(use, Math.floor(Math.random() * 1e6), { pc: $("pcOn").checked }); }
+  let use = null;
+  for (let k = 0; k < 20 && !built; k++) { t = TPL[Math.floor(Math.random() * TPL.length)]; use = $("mirror").checked && Math.random() < 0.5 ? flip(t) : t; built = QUIZ.build(use, Math.floor(Math.random() * 1e6), { pc: $("pcOn").checked }); }
   if (!built) { $("state").textContent = "組めるテンプレが見つかりませんでした"; return; }
-  cur = { t, built, choices: pickChoices(t), seen: 0 }; total++;
+  cur = { t, use, built, choices: pickChoices(t), seen: 0 }; total++;
   const box = $("choices"); box.innerHTML = "";
   for (const n of cur.choices) { const b = document.createElement("button"); b.textContent = label(n); b.onclick = () => answer(n, b); box.appendChild(b); }
   play(); renderScore();
@@ -680,6 +684,9 @@ window.addEventListener("blur", () => { KS.dirs = []; KS.dir = 0; KS.soft = fals
 hdUI();
 drawEd();
 $("next").onclick = newQuestion; $("quit").onclick = quitEndless; $("again").onclick = () => cur && play();
+// user 2026-11-30: シードが組めない場合用の盤面リセット / 問題中にも間違ってるか申請するところ
+$("reset").onclick = () => { if (!cur) return; $("state").textContent = "組み直しています…"; setTimeout(() => { const b = QUIZ.build(cur.use || cur.t, Math.floor(Math.random() * 1e6), { pc: $("pcOn").checked }); if (!b) { $("state").textContent = "組めませんでした"; return; } cur.built = b; play(); }, 30); };
+$("report").onclick = () => { if (cur) showFix(!answered); };
 // two pages from one file (user 2026-11-28: 検索ページも別に作って): quiz.html = the quiz, search.html = name / shape search
 const SEARCH = true;
 // name fixes and new templates go to the same Discord channel, registered by hand later (user 2026-11-29: 修正を送れる / テンプレの登録)
@@ -694,7 +701,7 @@ function sendNote(text, msgEl, file) {
 }
 const who = () => QNAME || "anon";
 const clean = (v) => String(v).replace(/[@`]/g, "").trim();
-function showFix() { if (!cur) return; $("fixPanel").style.display = ""; $("fixCur").textContent = "今のテンプレ: " + cur.t.name + (cur.t.en && cur.t.en !== cur.t.name ? " / " + cur.t.en : ""); $("fixMsg").textContent = ""; }
+function showFix(hide) { if (!cur) return; $("fixPanel").style.display = ""; $("fixCur").textContent = hide ? "この問題のテンプレ(答えは送るときだけ付けます): 正しい名前かメモを書いて送ってください" : "今のテンプレ: " + cur.t.name + (cur.t.en && cur.t.en !== cur.t.name ? " / " + cur.t.en : ""); $("fixMsg").textContent = ""; }
 // the right board built with your own pieces (user 2026-11-29: 操作できないじゃん)
 let fixBoard = false;
 $("fixBuild").onclick = () => { fixBoard = true; plStart(); $("fixHelp").style.display = ""; $("fixBuild").blur(); };
@@ -703,7 +710,7 @@ const boardText = (B) => { let top = 0; B.forEach((r, y) => { if (r.some(Boolean
 $("fixSend").onclick = () => { const v = clean($("fixName").value), note = clean($("fixNote").value), nb = fixBoard && PL.B && PL.B.some((r) => r.some(Boolean)) ? boardText(PL.B) : ""; const ttr = $("fixTtr").files[0] || null; if (ttr && ttr.size > 8e6) { $("fixMsg").textContent = "リプレイが大きすぎます(8MB まで)"; return; }
   if (!cur || (!v && !note && !nb && !ttr)) { $("fixMsg").textContent = "正しい名前・メモ・リプレイのどれかを入れてください"; return; }
   const rows = cur.t.rows.slice().reverse().map((m) => [...Array(10)].map((_, x) => (m >> x & 1 ? "#" : ".")).join("")).join("\n");
-  sendNote(`📝 名前の修正 (${who()})\n今: ${cur.t.name}${cur.t.en && cur.t.en !== cur.t.name ? " / " + cur.t.en : ""}\n${v ? "正しい名前: " + v + "\n" : ""}${note ? "メモ: " + note + "\n" : ""}今の盤面:\n\`\`\`\n${rows}\n\`\`\`${nb ? "\n正しい盤面:\n\`\`\`\n" + nb + "\n\`\`\`" : ""}${ttr ? "\nリプレイ: " + ttr.name : ""}`, "fixMsg", ttr); $("fixTtr").value = ""; $("fixName").value = ""; $("fixNote").value = ""; fixBoard = false; PL.on = false; $("fixHelp").style.display = "none"; };
+  sendNote(`📝 名前の修正 (${who()})\n今: ${cur.t.name}${cur.t.en && cur.t.en !== cur.t.name ? " / " + cur.t.en : ""}\n${v ? "正しい名前: " + v + "\n" : ""}${note ? "メモ: " + note + "\n" : ""}今の盤面:\n\`\`\`\n${rows}\n\`\`\`${nb ? "\n正しい盤面:\n\`\`\`\n" + nb + "\n\`\`\`" : ""}${ttr ? "\nリプレイ: " + ttr.name : ""}\nシード: ${cur.built?.seed ?? "?"}${cur.built?.mirrored ? " (反転)" : ""}${answered ? "" : " / 回答前に報告"}`, "fixMsg", ttr); $("fixTtr").value = ""; $("fixName").value = ""; $("fixNote").value = ""; fixBoard = false; PL.on = false; $("fixHelp").style.display = "none"; };
 $("regSend").onclick = () => { const v = clean($("regName").value); if (!v) { $("regMsg").textContent = "テンプレの名前を入れてください"; return; }
   let B = PL.B; if (!B || !B.some((r) => r.some(Boolean))) { const E = ED.cells; if (!E.some((r) => r.some(Boolean))) { $("regMsg").textContent = "先に盤面を組んでください(ミノで組む か 形で探す)"; return; } B = E.map((r) => r.map((c) => (c ? "g" : null))); }
   let top = 0; B.forEach((r, y) => { if (r.some(Boolean)) top = y + 1; });
