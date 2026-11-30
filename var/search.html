@@ -81,12 +81,6 @@ select { font: inherit; background: #262a38; color: var(--text); border: 1px sol
       <div class="row" style="margin-top:10px"><button id="next">次の問題</button><button id="again">もう一度見る</button><button id="reset" title="組めない・止まったときに別の積み方で組み直す">盤面リセット</button><button id="report">この問題を報告</button><button id="quit" style="display:none">終了する</button></div>
       <div class="row" style="margin-top:6px"><label><input type="checkbox" id="pcOn" checked> パフェ派生があるテンプレはパフェまで打つ</label></div>
     </div>
-    <div class="panel quizOnly">
-      <div class="row" style="justify-content:space-between"><b>ランキング</b><button id="rkReload">更新</button></div>
-      <div id="rkTabs" class="row" style="margin-top:6px"><label><input type="radio" name="rk" value="ja" checked> 日本語の名前</label><label><input type="radio" name="rk" value="en"> 英語の名前</label></div>
-      <div class="row" style="margin-top:2px"><label><input type="radio" name="rkl" value="100" checked> 100問</label><label><input type="radio" name="rkl" value="endless"> エンドレス(100問以上)</label></div>
-      <ol id="rkList" style="margin:8px 0 0;padding-left:2em;max-height:260px;overflow:auto"></ol>
-    </div>
     <div class="panel" id="fixPanel" style="display:none">
       <div class="dim">名前や盤面が違うときは送ってください(あとで直します): <span id="fixCur"></span></div>
       <div class="row" style="margin-top:6px"><input id="fixName" maxlength="60" placeholder="正しい名前" style="flex:1;font:inherit;padding:6px;background:#262a38;color:var(--text);border:1px solid var(--line);border-radius:6px"></div>
@@ -95,6 +89,12 @@ select { font: inherit; background: #262a38; color: var(--text); border: 1px sol
       <div class="row" style="margin-top:6px"><button id="fixBuild" class="pcOnly">ミノで正しい盤面を組む</button><button id="fixUndo" class="pcOnly">1手戻す</button><button id="fixSend">修正を送る</button></div>
       <div class="dim" id="fixHelp" style="display:none">左の盤面でキー操作: <span class="plHelp"></span>(感度とキーはテンプレ検索ページの「操作設定」で変えられます)</div>
       <div class="dim" id="fixMsg"></div>
+    </div>
+    <div class="panel quizOnly">
+      <div class="row" style="justify-content:space-between"><b>ランキング</b><button id="rkReload">更新</button></div>
+      <div id="rkTabs" class="row" style="margin-top:6px"><label><input type="radio" name="rk" value="ja" checked> 日本語の名前</label><label><input type="radio" name="rk" value="en"> 英語の名前</label></div>
+      <div class="row" style="margin-top:2px"><label><input type="radio" name="rkl" value="100" checked> 100問</label><label><input type="radio" name="rkl" value="endless"> エンドレス(100問以上)</label></div>
+      <ol id="rkList" style="margin:8px 0 0;padding-left:2em;max-height:260px;overflow:auto"></ol>
     </div>
     <div class="panel findOnly">
       <div class="row"><input id="q" type="search" placeholder="テンプレを名前で探す(例: DT、メカニカル、はちみつ)" style="flex:1;font:inherit;padding:8px;background:#262a38;color:var(--text);border:1px solid var(--line);border-radius:6px"></div>
