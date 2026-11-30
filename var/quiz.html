@@ -342,14 +342,16 @@ const QUIZ = (() => {
     return seq.concat(rest, bagSeq(seed + 7, 35));
   }
   // the first seed that builds it without any extra piece on the board (else the one with the fewest, from 400)
+  // every T-spin of the template fired, each the size it names (Godspin: TSD TSD TST, not TSD TSD TSD)
+  const fired = (st, v) => { const sp = st.filter((x) => x.spin).map((x) => x.spin), th = v.then || []; return sp.length >= th.length && th.every((n, i) => !LN[n] || sp[i] === LN[n]); };
   function build(tpl, seed0) { let best = null; const vs = (tpl.variants || [{}]).map((v) => ({ ...tpl, ...v }));
     if (tpl.variants) { // long setups: a buildable order first
       for (let k = 0; k < 300 && !best; k++) { const v0 = vs[(seed0 + k) % vs.length];
         for (const v of [v0, mirrorOf(v0)]) { const seq = genSeq(v, seed0 + k); if (!seq) continue; const st = plan(v, 0, seq, null);
-          if (st && st.filter((x) => x.spin).length >= (v.then || []).length) { best = { seed: seed0 + k, steps: st, ex: st.filter((x) => x.extra).length, mirrored: !!v.mirrored }; break; } } }
+          if (st && fired(st, v)) { best = { seed: seed0 + k, steps: st, ex: st.filter((x) => x.extra).length, mirrored: !!v.mirrored }; break; } } }
       if (best) return best; }
     for (let k = 0; k < 400; k++) { for (const v of vs) { let st = plan(v, seed0 + k), used = v; if (!st) { used = mirrorOf(v); st = plan(used, seed0 + k); } if (!st) continue;
-        const ex = st.filter((x) => x.extra).length, ok = st.filter((x) => x.spin).length >= (v.then || []).length; if (!best || ex < best.ex || (ok && !best.ok)) best = { seed: seed0 + k, steps: st, ex, ok, mirrored: !!used.mirrored }; if (!ex || ok) break; }
+        const ex = st.filter((x) => x.extra).length, ok = fired(st, v); if (!best || ex < best.ex || (ok && !best.ok)) best = { seed: seed0 + k, steps: st, ex, ok, mirrored: !!used.mirrored }; if (!ex || ok) break; }
       if (best && (!best.ex || best.ok)) break; }   // stop at the first build that fires every T-spin (user 2026-11-30: 正常に組める手が見つかっていればそれで止める)
     return best; }
   // can this template be built from this known order (and hold)?
