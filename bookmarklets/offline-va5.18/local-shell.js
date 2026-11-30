@@ -170,7 +170,7 @@ body.qp-local-mode .qp-local-settings-button{position:fixed!important;z-index:21
   return LocalNative.solo(mode,aiName);
  });
  const qp=document.createElement('div');qp.id='game_qp_offline';qp.className='scroller_item has_image has_description ns';
- const icon=document.createElement('img');icon.src='https://kei1215.github.io/tetrio-hub/bookmarklets/offline-va5.36/qpo.svg';icon.alt='';qp.appendChild(icon);
+ const icon=document.createElement('img');icon.src='https://kei1215.github.io/tetrio-hub/bookmarklets/offline-va5.37/qpo.svg';icon.alt='';qp.appendChild(icon);
  const qpTitle=document.createElement('h1');qpTitle.textContent='QP OFFLINE';qp.appendChild(qpTitle);
  const qpHint=document.createElement('p');qpHint.textContent='LOCAL ONLY · NO OPPONENTS · NO KILLS';qp.appendChild(qpHint);
  const zenithMenu=document.getElementById('zenithmenu');
@@ -381,15 +381,17 @@ body.qp-local-mode .qp-local-settings-button{position:fixed!important;z-index:21
  // server request is created.  "tl" and "custom" currently open the native
  // Local-only shared launcher. TL/CUSTOM use the native custom board while
  // the room layer owns the selected FT and player/AI assignment.
- window.LocalTrainingLaunch=async({mode,profileId,firstTo=1,mods=[],controller='bot'}={})=>{
+ window.LocalTrainingLaunch=async({mode,profileId,firstTo=1,mods=[],controller='bot',engine=null}={})=>{
   const profile=window.LocalBotLearning?.getProfile?.(profileId);if(!profile)throw Error('保存AIを選択してください');
   if(window.OriginalReplay?.game?.()?.isPlaying())throw Error('現在のプレイを終了してから開始してください');
   // TL / CUSTOM FT is owned by the saved room, not by the generic BOT
   // start button (which passes its default firstTo=1). Do not overwrite FT.
   if(mode!=='tl'&&mode!=='custom'){const ft=window.LocalAIRoom?.ft?.(firstTo);if(ft)localStorage.setItem('qp-local-ai-ft',String(ft.firstTo));}
   document.getElementById('local-panel')?.setAttribute('hidden','');
-  if(mode==='40l'||mode==='blitz')return playSolo(mode,controller==='bot'?profile.name:null);
-  if(mode==='qp'||mode==='qp-duo'){
+  // v5.37 (user: ルームマッチ以外で正常に名前が動いてない): an outside AI shows its own name (Butter …), not the vA profile driving its keys
+  const botName=engine?(/^va-tree/.test(engine)?'Butter':(window.LocalExternalAI?.label?.(engine)||engine)):profile.name;
+  if(mode==='40l'||mode==='blitz')return playSolo(mode,controller==='bot'?botName:null);
+  if(mode==='qp'||mode==='qp-duo'||mode==='qp-duo-ai'){
    // A human reopening QP keeps their previous card choices.  Only an AI
    // launch with an explicit MOD list replaces the deck, so training cannot
    // silently inherit a previous human run's MODs.
@@ -397,8 +399,8 @@ body.qp-local-mode .qp-local-settings-button{position:fixed!important;z-index:21
     // [] means QP NOMOD; do not inherit human player's previous MOD deck.
     resetDeck();for(const mod of mods){const card=zenithCards.find(item=>item.dataset.card===String(mod).replace(/_reversed$/,''));if(card){card.classList.add('active');if(String(mod).endsWith('_reversed'))card.classList.add('qp-local-reverse')}}
    }
-   const config=selectedQPConfig();if(mode==='qp-duo')config.testMode='duo-dead';
-   const game=await start(()=>LocalNative.qp(controller==='bot'?{...config,options:{...(config.options||{}),username:profile.name}}:config),'qp');return game;
+   const config=selectedQPConfig();if(mode==='qp-duo')config.testMode='duo-dead';if(mode==='qp-duo-ai'){config.testMode='duo-ai';config.duoAi={profileId,engine};}
+   const game=await start(()=>LocalNative.qp(controller==='bot'?{...config,options:{...(config.options||{}),username:botName}}:config),'qp');return game;
   }
   if(mode==='tl'||mode==='custom'){
    // These modes are a real local versus match, not the single-board CUSTOM

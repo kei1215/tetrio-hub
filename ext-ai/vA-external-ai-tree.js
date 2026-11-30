@@ -3065,6 +3065,38 @@
           }
           return null;
         }
+        function allPlaces(B, t) {
+          const top = H2 - 1, cellsOf = (x, y, r) => TSH[t][r].map(([a, b]) => [x + a, top - (y + b)]);
+          const ok = (x, y, r) => cellsOf(x, y, r).every(([a, b]) => a >= 0 && a < W3 && b >= 0 && (b >= H2 || B[b][a] === null));
+          const sx = t === "o" ? 4 : 3, start = [sx, 1, 0];
+          if (!ok(...start)) return [];
+          const kicks = (from, to) => (t === "i" ? KK.i_kicks : KK.kicks)[String(from) + to] || [];
+          const seen = /* @__PURE__ */ new Set([start.join()]), q = [start], out = /* @__PURE__ */ new Map();
+          for (let i = 0; i < q.length && i < 8e3; i++) {
+            const [x, y, r] = q[i];
+            if (!ok(x, y + 1, r)) {
+              const c2 = cellsOf(x, y, r), k = c2.map((v) => v.join()).sort().join(";");
+              if (!out.has(k)) out.set(k, c2);
+            }
+            const nb = [[x - 1, y, r], [x + 1, y, r], [x, y + 1, r]];
+            if (t !== "o") for (const d of [1, 3, 2]) {
+              const nr = (r + d) % 4;
+              if (ok(x, y, nr)) nb.push([x, y, nr]);
+              else for (const [kx, ky] of kicks(r, nr)) if (ok(x + kx, y + ky, nr)) {
+                nb.push([x + kx, y + ky, nr]);
+                break;
+              }
+            }
+            for (const n of nb) {
+              if (!ok(...n)) continue;
+              const kn = n.join();
+              if (seen.has(kn)) continue;
+              seen.add(kn);
+              q.push(n);
+            }
+          }
+          return [...out.values()];
+        }
         function reach(B, cells) {
           if (!fits(B, cells)) return false;
           const mx = Math.min(...cells.map((c2) => c2[0])), sh = cells.map(([x, y]) => [x - mx, y]), w = Math.max(...sh.map((c2) => c2[0])) + 1;
@@ -3116,9 +3148,24 @@
             put(n, c2, "t");
             const lines = n.filter((row) => row.every((v) => v !== null)).length;
             if (lines < 2) continue;
-            out.push({ c: c2, lines, y });
+            out.push({ c: c2, lines, y, r });
           }
           return out.sort((a, b) => b.lines - a.lines || b.y - a.y);
+        }
+        const spinName = (ts) => (ts.lines === 3 ? "T-SPIN TRIPLE" : "T-SPIN DOUBLE") + (ts.lines === 2 ? ["\uFF08T\u4E0A\u5411\u304D\uFF09", "\uFF08T\u7E26\uFF09", "\uFF08T\u4E0B\u5411\u304D\uFF09", "\uFF08T\u7E26\uFF09"][ts.r] : ts.r === 0 || ts.r === 2 ? "\uFF08T\u6A2A\uFF09" : "");
+        const LN = { tspin1: 1, tspin2: 2, tspin3: 3 };
+        function pickSpin(B, tpl, s, slot) {
+          const want = LN[(tpl.then || [])[s]] || 0;
+          let best = null, bs = -1e9;
+          for (const ts of tspins(B)) {
+            if (!pathTo(B, "t", ts.c)) continue;
+            const sc = (ts.lines === want ? 100 : 0) + (slot ? ts.c.filter(([x, y]) => slot.has(x + "," + y)).length * 30 : 0) + ts.lines * 5 + ts.y * 0.1;
+            if (sc > bs) {
+              bs = sc;
+              best = ts;
+            }
+          }
+          return best;
         }
         function filler(B, t, prot) {
           let best = null;
@@ -3193,59 +3240,391 @@
               t = hold;
               hold = cur;
               usedHold = true;
-            } else if (needCur && needHold) return WHY.w = 4, null;
+            } else if (needCur && needHold) {
+              if (globalThis.__QDBG) console.log("W4", cur, hold, left.map((p) => p.t + JSON.stringify(p.c)).join(" "), steps.length);
+              return WHY.w = 4, null;
+            }
             const c2 = filler(B, t, protOf());
             if (!c2) return WHY.w = 5, null;
             if (place(t, c2, usedHold, true)) return WHY.w = 6, null;
           }
           if (left.length) return WHY.w = 7, null;
           WHY.built = true;
+          if (tpl.fire) {
+            const ahead = (i) => {
+              const out = [];
+              for (let j = i; j < tpl.fire.length; j++) for (const [x, y0] of tpl.fire[j].c) {
+                let y = y0;
+                for (let k = j - 1; k >= i; k--) for (const r of (tpl.fire[k].clear || []).slice().sort((a, b) => a - b)) if (y >= r) y++;
+                out.push([x, y]);
+              }
+              return out;
+            };
+            for (let fi = 0; fi < tpl.fire.length; fi++) {
+              const f = tpl.fire[fi];
+              let done = false;
+              for (let guard = 0; guard < 16 && !done; guard++) {
+                const cur = seq[qi++];
+                if (!cur) return steps;
+                const ready = () => fits(B, f.c) && rests(B, f.c) && pathTo(B, f.t, f.c);
+                if ((cur === f.t || hold === f.t) && ready()) {
+                  const h = cur !== f.t;
+                  if (h) hold = cur;
+                  const n = place(f.t, f.c, h);
+                  if (f.t === "t" && n >= 2) steps.at(-1).spin = n;
+                  done = true;
+                  break;
+                }
+                if (!hold && cur === f.t) {
+                  hold = cur;
+                  steps.push({ t: cur, cells: null, hold: true, held: hold, next: seq.slice(qi, qi + 5), lines: 0, board: B.map((row) => row.slice()) });
+                  continue;
+                }
+                const prot = /* @__PURE__ */ new Set();
+                for (const [x, y] of ahead(fi)) for (let yy = y; yy < H2; yy++) prot.add(x + "," + yy);
+                for (const [x, y] of f.c) for (let dx = -1; dx <= 1; dx++) for (let yy = y; yy < H2; yy++) prot.add(x + dx + "," + yy);
+                const later = tpl.fire.slice(fi + 1).map((q) => q.t), need = (p) => p === f.t || later.includes(p);
+                if (!hold && need(cur)) {
+                  hold = cur;
+                  steps.push({ t: cur, cells: null, hold: true, held: hold, next: seq.slice(qi, qi + 5), lines: 0, board: B.map((row) => row.slice()) });
+                  continue;
+                }
+                let t = cur, uh = false;
+                if (hold && need(cur) && !need(hold)) {
+                  t = hold;
+                  hold = cur;
+                  uh = true;
+                }
+                const rowsF = new Set(f.c.map(([, y]) => y));
+                let c2 = null, bs = -1e9;
+                for (const cc of allPlaces(B, t)) {
+                  if (cc.some(([x, y]) => y >= 20 || prot.has(x + "," + y))) continue;
+                  const n = B.map((r) => r.slice());
+                  put(n, cc, t);
+                  if (clear(n).lines) continue;
+                  let holes = 0, bump = 0;
+                  const hgt = [];
+                  for (let x = 0; x < W3; x++) {
+                    let h = 0;
+                    for (let y = H2 - 1; y >= 0; y--) if (n[y][x] !== null) {
+                      h = y + 1;
+                      break;
+                    }
+                    hgt.push(h);
+                    for (let y = 0; y < h; y++) if (n[y][x] === null) holes++;
+                  }
+                  for (let x = 0; x < W3 - 1; x++) bump += Math.abs(hgt[x] - hgt[x + 1]);
+                  const sc = cc.filter(([, y]) => rowsF.has(y)).length * 50 - holes * 40 - bump * 6 - Math.max(...cc.map((q) => q[1])) * 8 - cc.reduce((a, q) => a + q[1], 0) * 2;
+                  if (sc > bs) {
+                    bs = sc;
+                    c2 = cc;
+                  }
+                }
+                if (!c2) c2 = filler(B, t, prot) || filler(B, t, new Set(f.c.map(([x, y]) => x + "," + y)));
+                if (!c2) return steps;
+                place(t, c2, uh, true);
+              }
+              if (!done) return steps;
+            }
+            return steps;
+          }
           const shots = tpl.then.length || 1;
+          const slot = new Set(slotCells.map(([x, y]) => x + "," + y));
           for (let s = 0; s < shots; s++) {
-            const ts = tspins(B).find((x) => pathTo(B, "t", x.c));
-            if (!ts) return s > 0 ? steps : null;
+            const want = LN[(tpl.then || [])[s]] || 0;
+            let ts = pickSpin(B, tpl, s, s === 0 ? slot : null), fb = null;
+            if (s > 0 && ts && want && ts.lines !== want) {
+              fb = ts;
+              ts = null;
+            }
             for (let guard = 0; guard < 14; guard++) {
+              if (!ts && fb && guard >= 8) {
+                ts = pickSpin(B, tpl, s, null);
+                fb = null;
+              }
               const cur = seq[qi++];
-              if (!cur) return known && steps.length ? steps : (WHY.w = 8, null);
-              if (cur === "t") {
-                place("t", ts.c, false);
+              if (!cur) return known && steps.length ? steps : s > 0 ? steps : (WHY.w = 8, null);
+              if (ts && !(fits(B, ts.c) && pathTo(B, "t", ts.c))) {
+                ts = pickSpin(B, tpl, s, s === 0 ? slot : null);
+                if (ts && s > 0 && want && ts.lines !== want) {
+                  fb = fb || ts;
+                  ts = null;
+                }
+              }
+              if (ts && (cur === "t" || hold === "t")) {
+                const h = cur !== "t";
+                if (h) hold = cur;
+                place("t", ts.c, h);
                 steps.at(-1).spin = ts.lines;
+                steps.at(-1).spinName = spinName(ts);
                 break;
               }
-              if (hold === "t") {
-                hold = cur;
-                place("t", ts.c, true);
-                steps.at(-1).spin = ts.lines;
-                break;
-              }
-              if (!hold) {
+              if (!hold && cur !== "t" && ts) {
                 hold = cur;
                 steps.push({ t: cur, cells: null, hold: true, held: hold, next: seq.slice(qi, qi + 5), lines: 0, board: B.map((row) => row.slice()) });
                 continue;
               }
-              const prot = /* @__PURE__ */ new Set();
-              for (const [x, y] of ts.c) for (let yy = y; yy < H2; yy++) prot.add(x + "," + yy);
-              const c2 = filler(B, cur, prot);
-              if (!c2) return WHY.w = 9, null;
-              if (place(cur, c2, false, true)) {
+              if (!hold && cur === "t") {
+                hold = cur;
+                steps.push({ t: cur, cells: null, hold: true, held: hold, next: seq.slice(qi, qi + 5), lines: 0, board: B.map((row) => row.slice()) });
+                continue;
               }
-              if (guard === 13) return WHY.w = 10, null;
+              let c2 = null;
+              if (!ts && cur !== "t") {
+                let bs = -1e9;
+                for (const cc of allPlaces(B, cur)) {
+                  if (cc.some(([, y]) => y >= 20)) continue;
+                  const n = B.map((r2) => r2.slice());
+                  put(n, cc, cur);
+                  const r = clear(n);
+                  const t2 = pickSpin(r.B, tpl, s, null);
+                  if (!t2 || want && t2.lines !== want) continue;
+                  const sc = (t2.lines === want ? 100 : 0) + r.lines * 10 - Math.max(...cc.map((p) => p[1]));
+                  if (sc > bs) {
+                    bs = sc;
+                    c2 = cc;
+                  }
+                }
+              }
+              if (!c2) {
+                const prot = /* @__PURE__ */ new Set();
+                if (ts) for (const [x, y] of ts.c) for (let yy = y; yy < H2; yy++) prot.add(x + "," + yy);
+                c2 = filler(B, cur, prot);
+              }
+              if (!c2) return s > 0 ? steps : (WHY.w = 9, null);
+              place(cur, c2, false, true);
+              if (!ts) {
+                const t3 = pickSpin(B, tpl, s, null);
+                if (t3 && (!want || t3.lines === want)) ts = t3;
+                else if (t3) fb = t3;
+              }
+              if (guard === 13) return s > 0 ? steps : (WHY.w = 10, null);
             }
-            if (!steps.at(-1).spin) return WHY.w = 11, null;
+            if (!steps.at(-1).spin) return s > 0 ? steps : (WHY.w = 11, null);
+          }
+          if ((/loop|ループ/i.test((tpl.name || "") + " " + (tpl.en || "")) || /LST/.test((tpl.name || "") + " " + (tpl.en || ""))) && !tpl.again) {
+            for (let dy = -6; dy <= 6; dy++) {
+              const book = tpl.book.map((p) => ({ t: p.t, c: p.c.map(([x, y]) => [x, y + dy]) }));
+              if (book.some((p) => p.c.some(([, y]) => y < 0 || y >= 20))) continue;
+              const inB = (p) => p.c.filter(([x, y]) => B[y][x] !== null).length;
+              if (book.some((p) => inB(p) > 0 && inB(p) < 4) || book.every((p) => inB(p) === 4)) continue;
+              const emp = [];
+              (tpl.empty || []).forEach((m, y) => {
+                if (y + dy >= 0) emp[y + dy] = m;
+              });
+              const t2 = { ...tpl, book, empty: Array.from(emp, (m) => m || 0), again: true };
+              const more = plan(t2, seed, seq.slice(qi), hold, B);
+              if (more && more.some((x) => x.spin)) {
+                WHY.built = true;
+                return steps.concat(more);
+              }
+            }
           }
           return steps;
         }
-        function build(tpl, seed0) {
-          let best = null;
-          for (let k = 0; k < 400; k++) {
-            const st = plan(tpl, seed0 + k);
-            if (!st) continue;
-            const ex = st.filter((x) => x.extra).length;
-            if (!best || ex < best.ex) best = { seed: seed0 + k, steps: st, ex };
-            if (!ex) break;
+        const MIR = { l: "j", j: "l", s: "z", z: "s" }, rv = (m) => {
+          let r = 0;
+          for (let x = 0; x < W3; x++) if (m >> x & 1) r |= 1 << W3 - 1 - x;
+          return r;
+        };
+        const mirrorOf = (t) => ({ ...t, rows: (t.rows || []).map(rv), empty: (t.empty || []).map(rv), book: t.book.map((p) => ({ t: MIR[p.t] || p.t, c: p.c.map(([x, y]) => [W3 - 1 - x, y]) })), ...t.fire ? { fire: t.fire.map((p) => ({ t: MIR[p.t] || p.t, c: p.c.map(([x, y]) => [W3 - 1 - x, y]) })) } : {}, mirrored: true });
+        function genSeq(tpl, seed) {
+          const r = rng(seed);
+          let B = empty();
+          const left = tpl.book.map((p) => ({ t: p.t, c: p.c })), seq = [];
+          let bag = [], hold = null;
+          const can = (t) => left.findIndex((p) => p.t === t && fits(B, p.c) && rests(B, p.c) && pathTo(B, t, p.c));
+          const putP = (t) => {
+            const p = left.splice(can(t), 1)[0];
+            put(B, p.c, t);
+            const c2 = clear(B);
+            B = c2.B;
+            return c2.lines;
+          };
+          for (let g = 0; left.length && g < 60; g++) {
+            if (!bag.length) bag = ["z", "l", "o", "s", "i", "j", "t"];
+            const ok = bag.filter((t2) => can(t2) >= 0), need = (t2) => left.some((p) => p.t === t2);
+            let t, act;
+            if (ok.length) {
+              t = ok[Math.floor(r() * ok.length)];
+              act = "put";
+            } else if (hold && can(hold) >= 0) {
+              t = bag[Math.floor(r() * bag.length)];
+              act = "swap";
+            } else if (!hold) {
+              const nb = bag.filter(need);
+              t = (nb.length ? nb : bag)[Math.floor(r() * (nb.length ? nb : bag).length)];
+              act = "hold";
+            } else return null;
+            bag.splice(bag.indexOf(t), 1);
+            seq.push(t);
+            if (act === "put") {
+              if (putP(t)) return null;
+            } else if (act === "swap") {
+              const h = hold;
+              hold = t;
+              if (putP(h)) return null;
+            } else hold = t;
           }
+          if (left.length) return null;
+          const rest = bag.slice();
+          for (let i = rest.length - 1; i > 0; i--) {
+            const j = Math.floor(r() * (i + 1));
+            [rest[i], rest[j]] = [rest[j], rest[i]];
+          }
+          return seq.concat(rest, bagSeq(seed + 7, 35));
+        }
+        function pcFrom(B0, seq, hold0, ms) {
+          const t0 = Date.now();
+          let N = 0, top = 0;
+          for (let y = 0; y < H2; y++) for (let x = 0; x < W3; x++) if (B0[y][x] !== null) {
+            N++;
+            top = Math.max(top, y + 1);
+          }
+          if (!N || top > 6) return null;
+          const okRegions = (B, h) => {
+            const seen = /* @__PURE__ */ new Set();
+            for (let y = 0; y < h; y++) for (let x = 0; x < W3; x++) {
+              if (B[y][x] !== null || seen.has(x + "," + y)) continue;
+              let n = 0;
+              const st = [[x, y]];
+              seen.add(x + "," + y);
+              while (st.length) {
+                const [a, b] = st.pop();
+                n++;
+                for (const [c2, d] of [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]]) {
+                  if (c2 < 0 || c2 >= W3 || d < 0 || d >= h || B[d][c2] !== null || seen.has(c2 + "," + d)) continue;
+                  seen.add(c2 + "," + d);
+                  st.push([c2, d]);
+                }
+              }
+              if (n % 4) return false;
+            }
+            return true;
+          };
+          for (let h = Math.max(2, top); h <= 6; h++) {
+            if ((h * W3 - N) % 4) continue;
+            const k = (h * W3 - N) / 4;
+            if (k > 12) break;
+            const out = [];
+            const go = (B, h2, qi, hold, d) => {
+              if (Date.now() - t0 > ms) return false;
+              if (h2 === 0) return true;
+              if (d >= k) return false;
+              const cur = seq[qi];
+              if (!cur) return false;
+              const opts = [[cur, false, hold, qi + 1]];
+              if (hold && hold !== cur) opts.push([hold, true, cur, qi + 1]);
+              else if (!hold && seq[qi + 1] && seq[qi + 1] !== cur) opts.push([seq[qi + 1], true, cur, qi + 2]);
+              for (const [t, uh, nh, nq] of opts) for (const cc of allPlaces(B, t)) {
+                if (cc.some(([, y]) => y >= h2)) continue;
+                const n = B.map((r2) => r2.slice());
+                put(n, cc, t);
+                const r = clear(n);
+                const h22 = h2 - r.lines;
+                if (!okRegions(r.B, h22)) continue;
+                out.push({ t, cc, uh, B });
+                if (go(r.B, h22, nq, nh, d + 1)) return true;
+                out.pop();
+              }
+              return false;
+            };
+            if (go(B0.map((r) => r.slice()), h, 0, hold0, 0)) return out;
+            if (Date.now() - t0 > ms) return null;
+          }
+          return null;
+        }
+        const PCWANT = /PCO|DPC|パフェ|Perfect|\bPC\b/i;
+        function addPC(b, v, ms) {
+          const st = b.steps, seq = b.seq;
+          if (!seq) return false;
+          let hold = null;
+          for (let i = 0; i < st.length; i++) {
+            const s = st[i];
+            if (!s.cells) hold = s.t;
+            else if (s.hold) hold = seq[i];
+          }
+          const B = st.length ? st.at(-1).board : null;
+          if (!B) return false;
+          const r = pcFrom(B, seq.slice(st.length), hold, ms);
+          if (!r) return false;
+          let qi = st.length, h = hold;
+          for (const m of r) {
+            if (m.uh && !h) {
+              st.push({ t: seq[qi], cells: null, hold: true, held: seq[qi], next: seq.slice(qi + 1, qi + 6), lines: 0, board: m.B.map((x) => x.slice()) });
+              h = seq[qi];
+              qi += 2;
+            } else if (m.uh) {
+              h = seq[qi];
+              qi++;
+            } else qi++;
+            const n = m.B.map((x) => x.slice());
+            const frames = pathTo(m.B, m.t, m.cc);
+            put(n, m.cc, m.t);
+            const c2 = clear(n);
+            st.push({ t: m.t, cells: m.cc, frames, hold: m.uh, held: h, next: seq.slice(qi, qi + 5), lines: c2.lines, extra: false, board: c2.B.map((x) => x.slice()) });
+          }
+          st.at(-1).pc = true;
+          b.pc = true;
+          return true;
+        }
+        const fired = (st, v) => {
+          const sp = st.filter((x) => x.spin).map((x) => x.spin), th = v.then || [];
+          return sp.length >= th.length && th.every((n, i) => !LN[n] || sp[i] === LN[n]);
+        };
+        function build(tpl, seed0, opt) {
+          let best = null;
+          const vs = (tpl.variants || [{}]).map((v) => ({ ...tpl, ...v }));
+          const want = !!tpl.pc && !(opt && opt.pc === false), t0 = Date.now();
+          const done = (b, v) => {
+            if (!want || addPC(b, v, 250)) return true;
+            return Date.now() - t0 > 2500;
+          };
+          let first = null;
+          if (tpl.variants) {
+            for (let k = 0; k < 300; k++) {
+              const v0 = vs[(seed0 + k) % vs.length];
+              for (const v of [v0, mirrorOf(v0)]) {
+                const seq = genSeq(v, seed0 + k);
+                if (!seq) continue;
+                const st = plan(v, 0, seq, null);
+                if (st && fired(st, v)) {
+                  const b = { seed: seed0 + k, steps: st, seq, ex: st.filter((x) => x.extra).length, mirrored: !!v.mirrored };
+                  if (done(b, v)) return b;
+                  first = first || b;
+                  break;
+                }
+              }
+              if (first && Date.now() - t0 > 2500) return first;
+            }
+            if (first) return first;
+          }
+          for (let k = 0; k < 400; k++) {
+            for (const v of vs) {
+              let st = plan(v, seed0 + k), used = v;
+              if (!st) {
+                used = mirrorOf(v);
+                st = plan(used, seed0 + k);
+              }
+              if (!st) continue;
+              const ex = st.filter((x) => x.extra).length, ok = fired(st, used);
+              if (!best || ex < best.ex || ok && !best.ok) best = { seed: seed0 + k, steps: st, seq: bagSeq(seed0 + k, 60), ex, ok, mirrored: !!used.mirrored };
+              if (!ok && !ex && !want && !first) return best;
+              if (ok) {
+                const b = best;
+                if (done(b, used)) return b;
+                first = first || b;
+                best = first;
+                if (Date.now() - t0 > 2500) return first;
+              }
+            }
+            if (want && first && used0(k)) return first;
+            if (Date.now() - t0 > (best ? 2500 : 3e3)) break;
+          }
+          if (first) return first;
           return best;
         }
+        const used0 = (k) => k > 120;
         function nextMove(tpl, board, known, hold0) {
           const B = Array.from({ length: H2 }, (_, y) => Array.from({ length: W3 }, (_2, x) => board[y] && board[y][x] ? "g" : null));
           const st = plan(tpl, 0, known.map((t) => String(t).toLowerCase()), hold0 ? String(hold0).toLowerCase() : null, B);
@@ -3270,7 +3649,7 @@
         }
         const fireMove = (board, known, hold0) => nextMove({ book: [], empty: [], then: ["x"] }, board, known, hold0);
         const canBuild = (tpl, known, hold0, strict) => !!plan(tpl, 0, known.map((t) => String(t).toLowerCase()), hold0 ? String(hold0).toLowerCase() : null) && (!strict || WHY.built);
-        return { build, canBuild, nextMove, movesFrom, fireMove, bagSeq, W: W3, H: H2, WHY, TSH, KK };
+        return { build, canBuild, nextMove, movesFrom, fireMove, bagSeq, W: W3, H: H2, WHY, TSH, KK, tspins, pathTo, allPlaces, genSeq, plan };
       })();
       if (typeof module !== "undefined") module.exports = QUIZ2;
     }
@@ -3682,6 +4061,60 @@
             }
           }
           let fixed = null;
+          if (input.holdFire) {
+            const bb = board.map((r) => r.map(Boolean)).reverse(), BWd = (board[0] || []).length || 10;
+            let top = 0;
+            for (let y = 0; y < bb.length; y++) if (bb[y].some(Boolean)) top = y + 1;
+            if (top + inc < (Number(input.holdFireMax) || 14)) {
+              try {
+                import_ai_spin_planner.default.setTables(TABLES);
+                import_ai_spin_planner.default.useRules({ allow180: true, slam: Number(input.gravity) >= (Number(globalThis.__SLAMG) || 0.5) });
+              } catch {
+              }
+              const rowsT = board.map((r) => r.reduce((m, c2, x) => c2 ? m | 1 << x : m, 0)), HH = rowsT.length;
+              let best = null, bs = -1e9;
+              const cur = String(input.current || "").toLowerCase(), hp = input.hold ? String(input.hold).toLowerCase() : (input.queue || [])[0] ? String(input.queue[0]).toLowerCase() : null;
+              const opts2 = [[cur, false]];
+              if (hp && hp !== cur) opts2.push([hp, true]);
+              for (const [t, uh] of opts2) {
+                if (!t) continue;
+                for (const p of import_ai_spin_planner.default.placements(rowsT, t, 4, 19, 8)) {
+                  const cs = TABLES.shapes[t][p.r].map(([cx, cy]) => [p.x + cx, HH - 1 - (p.y + cy)]);
+                  const nb = bb.map((r) => r.slice());
+                  let bad = false;
+                  for (const [x, y] of cs) {
+                    if (!nb[y] || nb[y][x]) {
+                      bad = true;
+                      break;
+                    }
+                    nb[y][x] = true;
+                  }
+                  if (bad) continue;
+                  if (cs.some(([, y]) => nb[y].filter(Boolean).length >= BWd)) continue;
+                  let holes = 0, bump = 0, mx = 0, sum = 0;
+                  const hs = [];
+                  for (let x = 0; x < BWd; x++) {
+                    let h = 0;
+                    for (let y = nb.length - 1; y >= 0; y--) if (nb[y][x]) {
+                      h = y + 1;
+                      break;
+                    }
+                    hs.push(h);
+                    mx = Math.max(mx, h);
+                    sum += h;
+                    for (let y = 0; y < h; y++) if (!nb[y][x]) holes++;
+                  }
+                  for (let x = 0; x < BWd - 1; x++) bump += Math.abs(hs[x] - hs[x + 1]);
+                  const sc = -holes * 60 - mx * 12 - sum * 2 - bump * 5;
+                  if (sc > bs) {
+                    bs = sc;
+                    best = { t, uh, cs };
+                  }
+                }
+              }
+              if (best) fixed = { piece: best.t, usedHold: best.uh, cells: best.cs.map(([x, y]) => [x, y + solid]), tpl: "\u88CFDUO: \u9001\u3089\u305A\u8010\u3048\u308B" };
+            }
+          }
           const SLAM = Number(input.gravity) >= (Number(globalThis.__SLAMG) || 0.5);
           try {
             import_ai_spin_planner.default.useRules({ allow180: true, slam: SLAM });

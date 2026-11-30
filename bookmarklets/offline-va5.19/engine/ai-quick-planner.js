@@ -19,7 +19,7 @@
   const ally=game.source?.self?.zthm?.duoOtherSideGame;
   const prompt=game.state.zenith?.allyincapacitated?(game.state.zenith.reviveprompts||[]).find(p=>!p.complete&&!p.locked&&!p.stunned):null;
   const ownHeight=boardHeight(game),ownLimit=game.options?.boardheight||20;
-  const protect=!!game.options?.zenith_mods?.includes('duo_reversed')&&!!ally&&(ally.state.zenith?.incapacitated||boardHeight(ally)>=(ally.options?.boardheight||20)-6);
+  const protect=!!game.options?.zenith_mods?.includes('duo_reversed')&&!!ally&&(ally.state.zenith?.incapacitated||boardHeight(ally)+(ally.state.impendingdamage||[]).filter(d=>d&&d.active!==false&&d.amt>0).reduce((a,d)=>a+d.amt,0)>=(Number(localStorage.getItem('qp-duo-holdfire-h'))||12));
   return {prompt,protect,ownDanger:ownHeight>=ownLimit-4,warlock:!!game.options?.zenith_mods?.includes('allspin_reversed'),lastClearSpin:game.state.zenith?.lastclearspin};
  }
  function taskScore(policy,game,choice,clears,top,width,height){
@@ -43,7 +43,7 @@
    if(task==='ljtriple'&&['l','j'].includes(type))bonus+=clears*60;
   }
   // Avoid bursts into a threatened ally. Prefer a single over multi-line/B2B clears.
-  if(policy.protect&&!policy.ownDanger){bonus-=clears*(clears>=2?100:20);if(clears&&(game.state.stats.combo||0)>0)bonus-=60;if(clears===4)bonus-=150}
+  if(policy.protect&&!policy.ownDanger){/* v5.37 (user: 裏DUOで相手が死にそうなら火力を送るの止める、quad打てる状態でも耐える): no clear at all */bonus-=clears*400;if(clears&&(game.state.stats.combo||0)>0)bonus-=200}
   // Survival remains necessary: don't sacrifice a nearly topped-out rescuer to a task.
   if(policy.ownDanger)bonus*=.25;
   // Straight-drop plans are conservatively treated as non-spins. Native Warlock

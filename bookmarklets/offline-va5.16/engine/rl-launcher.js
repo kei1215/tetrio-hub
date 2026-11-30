@@ -17,9 +17,24 @@
     // (~11 s), and the BOT waited at the spawn. Load it before the game starts (a later game finds it loaded at once).
     if (engine && controller === 'bot') { try { await window.LocalExternalAI?.load?.(engine, 0); } catch (error) { console.warn(error); } }
     const launch = await waitForLauncher();
-    const game = await launch({ mode, profileId, mods, firstTo, controller });
+    const game = await launch({ mode, profileId, mods, firstTo, controller, engine });
     if (!game) throw Error('ローカルゲームを開始できませんでした');
     return attachRun(game, { mode, profileId, profile, controller, engine });
+  };
+  // v5.37 (user: QPduoで片方をAI片方をプレーヤーで / 外部AIもできるように): QP DUO, the player on the left and a BOT
+  // partner on the right (a vA profile, or an outside AI with a vA profile driving the keys). The player's own board
+  // gets no BOT and no learning observer.
+  window.LocalStartDuoAI = async (profileId, engine = null, mods = []) => {
+    const profile = window.LocalBotLearning?.getProfile?.(profileId);
+    if (!profile) throw Error('保存AIを選択してください');
+    if (engine) { try { await window.LocalExternalAI?.load?.(engine, 0); } catch (error) { console.warn(error); } }
+    const launch = await waitForLauncher();
+    return launch({ mode: 'qp-duo-ai', profileId, mods, firstTo: 1, controller: 'player', engine });
+  };
+  window.LocalQPDuoAI = (ally, { profileId, engine } = {}) => {
+    const profile = window.LocalBotLearning?.getProfile?.(profileId);
+    if (!ally || !profile) return null;
+    return attachRun(ally, { mode: 'qp-duo', profileId, profile, controller: 'bot', engine: engine || null });
   };
   // v5.32 (user: 40Lで1みのおいて止まった): native Retry (R) / AGAIN on 40 LINES・BLITZ makes a new game
   // object without the BOT driver. Re-attach the same BOT to it; a run started from the menus
@@ -57,7 +72,7 @@
     // v5.07 (user: 外部AIもQPできる様に): an outside AI (ai-external.js) decides every placement;
     // the vA profile only drives the keys. Set before the driver attaches; no learning in that run.
     if (engine) { game._aiEngine = engine; game._aiExternalStats = null; }
-    if(controller==='bot'){const name=engine?(window.LocalExternalAI?.label?.(engine)||engine):profile.name;game._localAIPlayerName=name;game.options.username=name;try{window.LocalReplayLibrary?.trackBot?.(game)}catch{}}
+    if(controller==='bot'){const name=engine?(/^va-tree/.test(engine)?'Butter':(window.LocalExternalAI?.label?.(engine)||engine)):profile.name;game._localAIPlayerName=name;game.options.username=name;try{game.rehead?.()}catch{}/* v5.37: redraw the name under the board (40L showed the player's name) */try{window.LocalReplayLibrary?.trackBot?.(game)}catch{}}
     game._localLearningMode = profile.model.mode;
     window.LocalAIRoom?.add(game);
     // A profile is stored as JSON, so create an isolated mutable learner for
@@ -86,6 +101,10 @@
       driver.begin?.();
     }
     game.on?.('end', 'local-ai-room-remove', () => window.LocalAIRoom?.remove(game));
+    // v5.37 (user: 40Lとかはプレーヤーの名前になっていた): the results footer says "played by <you>"; a BOT run shows the BOT's name
+    if (controller === 'bot' && game._localAIPlayerName) game.on?.('end', 'local-bot-footer', () => { const nm = game._localAIPlayerName, t0 = Date.now();
+      const fix = () => { const a = document.querySelector('#footer_text .tetra_pop'); if (a && a.textContent !== nm.toUpperCase()) { a.textContent = nm.toUpperCase(); a.removeAttribute('data-username'); } if (Date.now() - t0 < 8000) setTimeout(fix, 250); };
+      fix(); });
     if (controller === 'bot' && (mode === '40l' || mode === 'blitz')) game.on?.('end', 'local-bot-retry', () => watchRetry(game, { mode, profileId, profile, controller, engine }));
     return game;
   }
