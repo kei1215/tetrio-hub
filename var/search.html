@@ -257,7 +257,10 @@ const QUIZ = (() => {
           if (!hold && cur === f.t) { hold = cur; steps.push({ t: cur, cells: null, hold: true, held: hold, next: seq.slice(qi, qi + 5), lines: 0, board: B.map((row) => row.slice()) }); continue; }
           const prot = new Set(); for (const [x, y] of ahead(fi)) for (let yy = y; yy < H; yy++) prot.add(x + "," + yy);
           for (const [x, y] of f.c) for (let dx = -1; dx <= 1; dx++) for (let yy = y; yy < H; yy++) prot.add((x + dx) + "," + yy);
-          let t = cur, uh = false; if (cur === f.t && hold && hold !== f.t) { t = hold; hold = cur; uh = true; }
+          // keep a piece a later step needs in the hold rather than wasting it (fewer junk pieces stacked while waiting)
+          const later = tpl.fire.slice(fi + 1).map((q) => q.t), need = (p) => p === f.t || later.includes(p);
+          if (!hold && need(cur)) { hold = cur; steps.push({ t: cur, cells: null, hold: true, held: hold, next: seq.slice(qi, qi + 5), lines: 0, board: B.map((row) => row.slice()) }); continue; }
+          let t = cur, uh = false; if (hold && need(cur) && !need(hold)) { t = hold; hold = cur; uh = true; }
           // the rows this step clears get filled first (a short left side under Godspin's Z spin row)
           const rowsF = new Set(f.c.map(([, y]) => y)); let c = null, bs = -1e9;
           for (const cc of allPlaces(B, t)) { if (cc.some(([x, y]) => y >= 20 || prot.has(x + "," + y))) continue; const n = B.map((r) => r.slice()); put(n, cc, t); if (clear(n).lines) continue;
@@ -346,8 +349,8 @@ const QUIZ = (() => {
           if (st && st.filter((x) => x.spin).length >= (v.then || []).length) { best = { seed: seed0 + k, steps: st, ex: st.filter((x) => x.extra).length, mirrored: !!v.mirrored }; break; } } }
       if (best) return best; }
     for (let k = 0; k < 400; k++) { for (const v of vs) { let st = plan(v, seed0 + k), used = v; if (!st) { used = mirrorOf(v); st = plan(used, seed0 + k); } if (!st) continue;
-        const ex = st.filter((x) => x.extra).length; if (!best || ex < best.ex) best = { seed: seed0 + k, steps: st, ex, mirrored: !!used.mirrored }; if (!ex) break; }
-      if (best && !best.ex) break; }
+        const ex = st.filter((x) => x.extra).length, ok = st.filter((x) => x.spin).length >= (v.then || []).length; if (!best || ex < best.ex || (ok && !best.ok)) best = { seed: seed0 + k, steps: st, ex, ok, mirrored: !!used.mirrored }; if (!ex || ok) break; }
+      if (best && (!best.ex || best.ok)) break; }   // stop at the first build that fires every T-spin (user 2026-11-30: 正常に組める手が見つかっていればそれで止める)
     return best; }
   // can this template be built from this known order (and hold)?
   // Butter v3: the next move on this board (rows bottom first, null = empty) with these pieces: {t, cells, hold} or null
