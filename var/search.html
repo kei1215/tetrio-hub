@@ -283,6 +283,7 @@ const QUIZ = (() => {
       for (let guard = 0; guard < 14; guard++) {
         if (!ts && fb && guard >= 8) { ts = pickSpin(B, tpl, s, null); fb = null; }
         const cur = seq[qi++]; if (!cur) return known && steps.length ? steps : s > 0 ? steps : (WHY.w = 8, null);
+        if (ts && !(fits(B, ts.c) && pathTo(B, "t", ts.c))) { ts = pickSpin(B, tpl, s, s === 0 ? slot : null); if (ts && s > 0 && want && ts.lines !== want) { fb = fb || ts; ts = null; } }   // a piece placed since covered the way in
         if (ts && (cur === "t" || hold === "t")) { const h = cur !== "t"; if (h) hold = cur; place("t", ts.c, h); steps.at(-1).spin = ts.lines; steps.at(-1).spinName = spinName(ts); break; }
         if (!hold && cur !== "t" && ts) { hold = cur; steps.push({ t: cur, cells: null, hold: true, held: hold, next: seq.slice(qi, qi + 5), lines: 0, board: B.map((row) => row.slice()) }); continue; }
         if (!hold && cur === "t") { hold = cur; steps.push({ t: cur, cells: null, hold: true, held: hold, next: seq.slice(qi, qi + 5), lines: 0, board: B.map((row) => row.slice()) }); continue; }
@@ -342,18 +343,63 @@ const QUIZ = (() => {
     return seq.concat(rest, bagSeq(seed + 7, 35));
   }
   // the first seed that builds it without any extra piece on the board (else the one with the fewest, from 400)
+  // a perfect clear after the template (user 2026-11-30: PCO や DPC の場合 PC を取って欲しい / パフェ派生があれば取って欲しい):
+  // a depth-first search over real placements with the pieces still to come (and the hold), up to 6 rows, within a time cap
+  function pcFrom(B0, seq, hold0, ms) {
+    const t0 = Date.now(); let N = 0, top = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (B0[y][x] !== null) { N++; top = Math.max(top, y + 1); }
+    if (!N || top > 6) return null;
+    const okRegions = (B, h) => { const seen = new Set();
+      for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) { if (B[y][x] !== null || seen.has(x + "," + y)) continue;
+        let n = 0; const st = [[x, y]]; seen.add(x + "," + y);
+        while (st.length) { const [a, b] = st.pop(); n++; for (const [c, d] of [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]]) { if (c < 0 || c >= W || d < 0 || d >= h || B[d][c] !== null || seen.has(c + "," + d)) continue; seen.add(c + "," + d); st.push([c, d]); } }
+        if (n % 4) return false; } return true; };
+    for (let h = Math.max(2, top); h <= 6; h++) { if ((h * W - N) % 4) continue; const k = (h * W - N) / 4; if (k > 12) break;
+      const out = [];
+      const go = (B, h, qi, hold, d) => { if (Date.now() - t0 > ms) return false; if (h === 0) return true; if (d >= k) return false;
+        const cur = seq[qi]; if (!cur) return false;
+        const opts = [[cur, false, hold, qi + 1]]; if (hold && hold !== cur) opts.push([hold, true, cur, qi + 1]); else if (!hold && seq[qi + 1] && seq[qi + 1] !== cur) opts.push([seq[qi + 1], true, cur, qi + 2]);
+        for (const [t, uh, nh, nq] of opts) for (const cc of allPlaces(B, t)) { if (cc.some(([, y]) => y >= h)) continue;
+          const n = B.map((r) => r.slice()); put(n, cc, t); const r = clear(n); const h2 = h - r.lines; if (!okRegions(r.B, h2)) continue;
+          out.push({ t, cc, uh, B }); if (go(r.B, h2, nq, nh, d + 1)) return true; out.pop(); }
+        return false; };
+      if (go(B0.map((r) => r.slice()), h, 0, hold0, 0)) return out;
+      if (Date.now() - t0 > ms) return null; }
+    return null; }
+  const PCWANT = /PCO|DPC|パフェ|Perfect|\bPC\b/i;
+  // add the perfect clear to a build: the pieces after its last step (and the hold it ends with)
+  function addPC(b, v, ms) { const st = b.steps, seq = b.seq; if (!seq) return false; let hold = null;
+    for (let i = 0; i < st.length; i++) { const s = st[i]; if (!s.cells) hold = s.t; else if (s.hold) hold = seq[i]; }
+    const B = st.length ? st.at(-1).board : null; if (!B) return false;
+    const r = pcFrom(B, seq.slice(st.length), hold, ms); if (!r) return false;
+    let qi = st.length, h = hold;
+    for (const m of r) {
+      if (m.uh && !h) { st.push({ t: seq[qi], cells: null, hold: true, held: seq[qi], next: seq.slice(qi + 1, qi + 6), lines: 0, board: m.B.map((x) => x.slice()) }); h = seq[qi]; qi += 2; }
+      else if (m.uh) { h = seq[qi]; qi++; } else qi++;
+      const n = m.B.map((x) => x.slice()); const frames = pathTo(m.B, m.t, m.cc); put(n, m.cc, m.t); const c = clear(n);
+      st.push({ t: m.t, cells: m.cc, frames, hold: m.uh, held: h, next: seq.slice(qi, qi + 5), lines: c.lines, extra: false, board: c.B.map((x) => x.slice()) }); }
+    st.at(-1).pc = true; b.pc = true; return true; }
   // every T-spin of the template fired, each the size it names (Godspin: TSD TSD TST, not TSD TSD TSD)
   const fired = (st, v) => { const sp = st.filter((x) => x.spin).map((x) => x.spin), th = v.then || []; return sp.length >= th.length && th.every((n, i) => !LN[n] || sp[i] === LN[n]); };
   function build(tpl, seed0) { let best = null; const vs = (tpl.variants || [{}]).map((v) => ({ ...tpl, ...v }));
+    const want = PCWANT.test((tpl.name || "") + " " + (tpl.en || "")), t0 = Date.now();
+    // a build that fires everything; a PC template keeps looking (both sides) for one that also ends in a perfect clear, for a while
+    const done = (b, v) => { if (addPC(b, v, want ? 250 : 120)) return true; return !want || Date.now() - t0 > 2500; };
+    let first = null;
     if (tpl.variants) { // long setups: a buildable order first
-      for (let k = 0; k < 300 && !best; k++) { const v0 = vs[(seed0 + k) % vs.length];
+      for (let k = 0; k < 300; k++) { const v0 = vs[(seed0 + k) % vs.length];
         for (const v of [v0, mirrorOf(v0)]) { const seq = genSeq(v, seed0 + k); if (!seq) continue; const st = plan(v, 0, seq, null);
-          if (st && fired(st, v)) { best = { seed: seed0 + k, steps: st, ex: st.filter((x) => x.extra).length, mirrored: !!v.mirrored }; break; } } }
-      if (best) return best; }
+          if (st && fired(st, v)) { const b = { seed: seed0 + k, steps: st, seq, ex: st.filter((x) => x.extra).length, mirrored: !!v.mirrored }; if (done(b, v)) return b; first = first || b; break; } }
+        if (first && Date.now() - t0 > 2500) return first; }
+      if (first) return first; }
     for (let k = 0; k < 400; k++) { for (const v of vs) { let st = plan(v, seed0 + k), used = v; if (!st) { used = mirrorOf(v); st = plan(used, seed0 + k); } if (!st) continue;
-        const ex = st.filter((x) => x.extra).length, ok = fired(st, v); if (!best || ex < best.ex || (ok && !best.ok)) best = { seed: seed0 + k, steps: st, ex, ok, mirrored: !!used.mirrored }; if (!ex || ok) break; }
-      if (best && (!best.ex || best.ok)) break; }   // stop at the first build that fires every T-spin (user 2026-11-30: 正常に組める手が見つかっていればそれで止める)
-    return best; }
+        const ex = st.filter((x) => x.extra).length, ok = fired(st, used);
+        if (!best || ex < best.ex || (ok && !best.ok)) best = { seed: seed0 + k, steps: st, seq: bagSeq(seed0 + k, 60), ex, ok, mirrored: !!used.mirrored };
+        if (!ok && !ex && !want && !first) { addPC(best, used, 120); return best; }
+        if (ok) { const b = best; if (done(b, used)) return b; first = first || b; best = first; if (Date.now() - t0 > 2500) return first; } }
+      if (want && first && used0(k)) return first; if (best && Date.now() - t0 > 2500) break; }   // phones: no endless search
+    if (first) return first; if (best) addPC(best, null, 120); return best; }
+  const used0 = (k) => k > 120;   // a PC template stops trying other orders after this many
   // can this template be built from this known order (and hold)?
   // Butter v3: the next move on this board (rows bottom first, null = empty) with these pieces: {t, cells, hold} or null
   function nextMove(tpl, board, known, hold0) {
@@ -441,6 +487,7 @@ function draw(st) {
     const mini = (t, px, py, s = 12) => { if (!t) return; const sh = { i: [[0, 0], [1, 0], [2, 0], [3, 0]], o: [[0, 0], [1, 0], [0, 1], [1, 1]], t: [[0, 1], [1, 1], [2, 1], [1, 0]], s: [[1, 0], [2, 0], [0, 1], [1, 1]], z: [[0, 0], [1, 0], [1, 1], [2, 1]], j: [[0, 0], [0, 1], [1, 1], [2, 1]], l: [[2, 0], [0, 1], [1, 1], [2, 1]] }[t]; for (const [a, b] of sh) { cx.fillStyle = COL[t]; cx.fillRect(px + a * s, py + b * s, s - 1, s - 1); } };
     cx.fillStyle = "#9aa0b4"; cx.font = "12px system-ui"; cx.fillText("HOLD", 14, 30); mini(st.held, 14, 40);
     cx.fillText("NEXT", OX + 10 * CS + 14, 30); (st.next || []).forEach((t, i) => mini(t, OX + 10 * CS + 14, 40 + i * 42));
+    if (st.pc) { cx.fillStyle = "#7fe0ff"; cx.font = "bold 22px system-ui"; cx.fillText("PERFECT CLEAR", OX + 30, OY + (st.spin ? 70 : 40)); }
     if (st.spin) { cx.fillStyle = "#ffd27f"; cx.font = "bold 22px system-ui"; cx.fillText(["", "", "T-SPIN DOUBLE", "T-SPIN TRIPLE"][st.spin] || "T-SPIN", OX + 30, OY + 40); }
   }
 }
