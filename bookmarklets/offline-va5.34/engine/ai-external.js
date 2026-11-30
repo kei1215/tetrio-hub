@@ -318,7 +318,7 @@ onmessage = async (e) => { const m = e.data;
   const root = document.createElement('div'); root.id = 'qp-ext-ai';
   root.innerHTML = `<button type="button">外部AI対戦</button><div class="p">
 <label>左 <select data-k="left"></select></label><label>右 <select data-k="right"></select></label>
-<label>ルール <select data-k="mode"><option value="league">TL</option><option value="s1">TL S1(前シーズン)</option><option value="custom">CUSTOM ルーム</option><option value="vsai">VS AI ルーム(右の一覧から AI を招待)</option><option value="qp">QP SOLO(右の外部AIが遊ぶ)</option><option value="qp-duo">QP DUO(自分+右の AI が相方)</option><option value="40l">40 LINES(右の外部AIが遊ぶ)</option><option value="blitz">BLITZ(右の外部AIが遊ぶ)</option></select></label>
+<label>ルール <select data-k="mode"><option value="league">TL</option><option value="s1">TL S1(前シーズン)</option><option value="custom">CUSTOM ルーム</option><option value="vsai">VS AI ルーム(右の一覧から AI を招待)</option><option value="qp">QP SOLO(右の外部AIが遊ぶ)</option><option value="qp-duo">QP DUO(自分+右の AI が相方)</option><option value="qp-duo-rev">QP 裏DUO(自分+右の AI が相方)</option><option value="40l">40 LINES(右の外部AIが遊ぶ)</option><option value="blitz">BLITZ(右の外部AIが遊ぶ)</option></select></label>
 <label>FT <input data-k="ft" type="number" min="1" max="99" step="1" value="7"></label>
 <label data-k="ccstrrow">CC の強さ(見せるNEXT) <select data-k="ccstr"><option value="easy">EASY(1個)</option><option value="normal">NORMAL(3個)</option><option value="hard">HARD(画面の数)</option><option value="max">MAX(13個)</option></select></label>
 <label data-k="bstrrow">Butter の強さ(通常版のみ) <select data-k="bstr"><option value="easy">EASY</option><option value="normal">NORMAL</option><option value="hard">HARD</option><option value="max">MAX</option></select></label>
@@ -419,14 +419,17 @@ onmessage = async (e) => { const m = e.data;
     }
     // v5.37 (user: QPduoで片方をAI片方をプレーヤーで / 外部AIもできるように): QP DUO, you on the left, the AI chosen on the
     // right (or left) as the partner: an outside AI, or a vA profile. The MODS (All-Spin, Warlock …) are the cards on the QP screen.
-    if ($('select[data-k="mode"]').value === 'qp-duo') {
+    // v5.38 (user: 裏duoの選択を追加): QP 裏DUO is its own rule; the DUO card on the QP screen is not needed
+    if (['qp-duo', 'qp-duo-rev'].includes($('select[data-k="mode"]').value)) {
+     const rev = $('select[data-k="mode"]').value === 'qp-duo-rev';
      const id = engines[1] || engines[0], vaSide = [R, L].find(v => String(v).startsWith('ai:'));
      const pid = vaSide ? String(vaSide).slice(3) : profiles[0]?.id;
      if (!id && !vaSide) throw Error('QP DUO は右か左で相方の AI を選んでください');
      if (typeof window.LocalStartDuoAI !== 'function') throw Error('QP DUO の開始器を読み込めません');
      const mods = [...document.querySelectorAll('#zenithmenu .zenith_card[data-card].active')].map(c => c.dataset.card + (c.classList.contains('qp-local-reverse') ? '_reversed' : ''));
+     { const k = mods.findIndex(m => /^duo(_reversed)?$/.test(m)); if (k >= 0) mods.splice(k, 1); mods.push(rev ? 'duo_reversed' : 'duo'); }
      await window.LocalStartDuoAI(pid, id || null, mods);
-     status('QP DUO 開始: 相方 ' + (id ? (defs[id]?.label || id) : (profiles.find(p => p.id === pid)?.name || 'AI')) + (mods.length ? '(MOD ' + mods.join(', ') + ')' : ''));
+     status((rev ? 'QP 裏DUO' : 'QP DUO') + ' 開始: 相方 ' + (id ? (defs[id]?.label || id) : (profiles.find(p => p.id === pid)?.name || 'AI')) + (mods.length ? '(MOD ' + mods.join(', ') + ')' : ''));
      return;
     }
     if ($('select[data-k="mode"]').value === 'qp') {

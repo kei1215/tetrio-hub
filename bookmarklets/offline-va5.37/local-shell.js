@@ -170,7 +170,7 @@ body.qp-local-mode .qp-local-settings-button{position:fixed!important;z-index:21
   return LocalNative.solo(mode,aiName);
  });
  const qp=document.createElement('div');qp.id='game_qp_offline';qp.className='scroller_item has_image has_description ns';
- const icon=document.createElement('img');icon.src='https://kei1215.github.io/tetrio-hub/bookmarklets/offline-va5.37/qpo.svg';icon.alt='';qp.appendChild(icon);
+ const icon=document.createElement('img');icon.src='https://kei1215.github.io/tetrio-hub/bookmarklets/offline-va5.38/qpo.svg';icon.alt='';qp.appendChild(icon);
  const qpTitle=document.createElement('h1');qpTitle.textContent='QP OFFLINE';qp.appendChild(qpTitle);
  const qpHint=document.createElement('p');qpHint.textContent='LOCAL ONLY · NO OPPONENTS · NO KILLS';qp.appendChild(qpHint);
  const zenithMenu=document.getElementById('zenithmenu');
@@ -399,7 +399,10 @@ body.qp-local-mode .qp-local-settings-button{position:fixed!important;z-index:21
     // [] means QP NOMOD; do not inherit human player's previous MOD deck.
     resetDeck();for(const mod of mods){const card=zenithCards.find(item=>item.dataset.card===String(mod).replace(/_reversed$/,''));if(card){card.classList.add('active');if(String(mod).endsWith('_reversed'))card.classList.add('qp-local-reverse')}}
    }
-   const config=selectedQPConfig();if(mode==='qp-duo')config.testMode='duo-dead';if(mode==='qp-duo-ai'){config.testMode='duo-ai';config.duoAi={profileId,engine};}
+   const config=selectedQPConfig();// v5.38 (user: 裏選択してたのに反映されてない): the native QP adds duo_reversed only for a test mode named duo-reverse-*,
+   // so a reversed DUO card (or duo_reversed in the AI launch list) keeps the reverse name
+   const ml=Array.isArray(mods)?mods:[],rev=ml.includes('duo_reversed')?true:ml.includes('duo')?false:config.testMode==='duo-reverse-dead';
+   if(mode==='qp-duo')config.testMode=rev?'duo-reverse-dead':'duo-dead';if(mode==='qp-duo-ai'){config.testMode=rev?'duo-reverse-ai':'duo-ai';config.duoAi={profileId,engine};}
    const game=await start(()=>LocalNative.qp(controller==='bot'?{...config,options:{...(config.options||{}),username:botName}}:config),'qp');return game;
   }
   if(mode==='tl'||mode==='custom'){
