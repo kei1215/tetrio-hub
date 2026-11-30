@@ -15,7 +15,10 @@ main { max-width: 980px; margin: 0 auto; padding: 16px; display: flex; gap: 20px
 canvas { display: block; background: #0b0c11; border-radius: 6px; max-width: 100%; }
 h1 { font-size: 20px; margin: 0 0 8px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
-.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choices { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+.choices button { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+html, body { overflow-x: hidden; }
+.panel, main > * { min-width: 0; max-width: 100%; }
 button { font: inherit; color: var(--text); background: #262a38; border: 1px solid var(--line); border-radius: 6px; padding: 10px 8px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--acc); }
 button:disabled { cursor: default; opacity: .9; }
@@ -494,9 +497,10 @@ function search(q) {
 }
 $("q").oninput = () => { const box = $("hits"); box.innerHTML = ""; const hs = search($("q").value);
   if (!hs.length && $("q").value.trim()) { box.textContent = "見つかりません"; return; }
-  for (const { t } of hs) { const b = document.createElement("button"); b.textContent = t.name + (t.en && t.en !== t.name ? " / " + t.en : ""); b.onclick = () => show(t); box.appendChild(b); } };
+  for (const { t } of hs) { const b = document.createElement("button"); b.textContent = t.name + (t.en && !t.en.startsWith(t.name) ? " / " + t.en.replace(/ \/ Hard Drop$/, "") : ""); b.onclick = () => show(t); box.appendChild(b); } };
 // show one template (no quiz): the AI builds it and fires it
-function show(t) { PL.on = false; const built = QUIZ.build(t, Math.floor(Math.random() * 1e6)); if (!built) { $("state").textContent = "組めませんでした"; return; }
+function show(t) { PL.on = false; $("state").textContent = "AI が組んでいます…"; setTimeout(() => show2(t), 30); }
+function show2(t) { const built = QUIZ.build(t, Math.floor(Math.random() * 1e6)); if (!built) { $("state").textContent = "組めませんでした"; return; }
   cur = { t, built, choices: [] }; answered = true; showFix(); $("choices").innerHTML = ""; $("result").textContent = "見ているテンプレ: " + t.name; $("result").style.color = "var(--acc)"; $("state").textContent = "AI が組んでいます…"; play(); }
 // search by shape (user 2026-11-28: プレーヤーが組んで検索する): paint cells on a 10 x 9 board; templates are scored by
 // how much of the painted shape is in them and how much of them is painted (mirrored too), bottom rows aligned
