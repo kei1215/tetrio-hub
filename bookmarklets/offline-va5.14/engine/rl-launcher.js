@@ -26,13 +26,18 @@
   // (local-game-started) or leaving to the menus cancels this.
   let rerun = null;
   window.addEventListener('local-game-started', () => { if (rerun) rerun.cancel = true; });
+  // v5.36 (user: プレーヤー側が全く動かしてないのに動いてる / 40Lのあれを追加したタイミング): a TL / CUSTOM / VS AI match
+  // started within the 10 minutes took the player's board as the retried 40L game and attached Butter to it.
+  // A two-board match cancels the watch, and only a solo 40 LINES / BLITZ game is ever taken.
+  window.addEventListener('local-ai-match-start', () => { if (rerun) rerun.cancel = true; });
+  const soloRun = g => g?.options?.mission_type !== 'mission_versus' && !/LEAGUE|VERSUS|CUSTOM/i.test(String(g?.options?.mission || '')) && !(window.LocalAIRoom?.games?.()?.length > 1);
   function watchRetry(old, run) {
     if (rerun) rerun.cancel = true;
     const w = rerun = { cancel: false }, t0 = Date.now();
     const tick = () => {
       if (w.cancel || rerun !== w || Date.now() - t0 > 10 * 60 * 1000) return;
       const g = window.OriginalReplay?.game?.();
-      if (g && g !== old && !g._localAIPlayerName && g.isPlaying?.()) { rerun = null; try { attachRun(g, run); } catch (e) { try { probeLog('BOT 再接続: ' + e.message); } catch {} } return; }
+      if (g && g !== old && !g._localAIPlayerName && g.isPlaying?.() && soloRun(g)) { rerun = null; try { attachRun(g, run); } catch (e) { try { probeLog('BOT 再接続: ' + e.message); } catch {} } return; }
       setTimeout(tick, 100);
     };
     setTimeout(tick, 100);
