@@ -24,16 +24,25 @@
   // v5.37 (user: QPduoで片方をAI片方をプレーヤーで / 外部AIもできるように): QP DUO, the player on the left and a BOT
   // partner on the right (a vA profile, or an outside AI with a vA profile driving the keys). The player's own board
   // gets no BOT and no learning observer.
-  window.LocalStartDuoAI = async (profileId, engine = null, mods = []) => {
+  // v5.41 (user: bot同士のduo裏duoもできるように): main = { profileId, engine } makes the left board a BOT too
+  window.LocalStartDuoAI = async (profileId, engine = null, mods = [], main = null) => {
     const profile = window.LocalBotLearning?.getProfile?.(profileId);
     if (!profile) throw Error('保存AIを選択してください');
     if (engine) { try { await window.LocalExternalAI?.load?.(engine, 0); } catch (error) { console.warn(error); } }
     const launch = await waitForLauncher();
-    return launch({ mode: 'qp-duo-ai', profileId, mods, firstTo: 1, controller: 'player', engine });
+    if (!main) return launch({ mode: 'qp-duo-ai', profileId, mods, firstTo: 1, controller: 'player', engine });
+    const mp = window.LocalBotLearning?.getProfile?.(main.profileId);
+    if (!mp) throw Error('保存AIを選択してください');
+    if (main.engine) { try { await window.LocalExternalAI?.load?.(main.engine, 0); } catch (error) { console.warn(error); } }
+    const game = await launch({ mode: 'qp-duo-ai', profileId: main.profileId, mods, firstTo: 1, controller: 'bot', engine: main.engine || null, duoAi: { profileId, engine } });
+    if (!game) throw Error('ローカルゲームを開始できませんでした');
+    return attachRun(game, { mode: 'qp', profileId: main.profileId, profile: mp, controller: 'bot', engine: main.engine || null });
   };
   window.LocalQPDuoAI = (ally, { profileId, engine } = {}) => {
     const profile = window.LocalBotLearning?.getProfile?.(profileId);
     if (!ally || !profile) return null;
+    // v5.41: the partner uses its own engine copy (slot 1); a BOT main board on slot 0 shared one and stalled
+    if (engine) { ally._aiSlot = 1; try { window.LocalExternalAI?.load?.(engine, 1)?.catch?.(() => {}); } catch {} }
     return attachRun(ally, { mode: 'qp-duo', profileId, profile, controller: 'bot', engine: engine || null });
   };
   // v5.32 (user: 40Lで1みのおいて止まった): native Retry (R) / AGAIN on 40 LINES・BLITZ makes a new game

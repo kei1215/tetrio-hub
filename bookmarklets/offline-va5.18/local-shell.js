@@ -170,7 +170,7 @@ body.qp-local-mode .qp-local-settings-button{position:fixed!important;z-index:21
   return LocalNative.solo(mode,aiName);
  });
  const qp=document.createElement('div');qp.id='game_qp_offline';qp.className='scroller_item has_image has_description ns';
- const icon=document.createElement('img');icon.src='https://kei1215.github.io/tetrio-hub/bookmarklets/offline-va5.40/qpo.svg';icon.alt='';qp.appendChild(icon);
+ const icon=document.createElement('img');icon.src='https://kei1215.github.io/tetrio-hub/bookmarklets/offline-va5.41/qpo.svg';icon.alt='';qp.appendChild(icon);
  const qpTitle=document.createElement('h1');qpTitle.textContent='QP OFFLINE';qp.appendChild(qpTitle);
  const qpHint=document.createElement('p');qpHint.textContent='LOCAL ONLY · NO OPPONENTS · NO KILLS';qp.appendChild(qpHint);
  const zenithMenu=document.getElementById('zenithmenu');
@@ -381,7 +381,7 @@ body.qp-local-mode .qp-local-settings-button{position:fixed!important;z-index:21
  // server request is created.  "tl" and "custom" currently open the native
  // Local-only shared launcher. TL/CUSTOM use the native custom board while
  // the room layer owns the selected FT and player/AI assignment.
- window.LocalTrainingLaunch=async({mode,profileId,firstTo=1,mods=[],controller='bot',engine=null}={})=>{
+ window.LocalTrainingLaunch=async({mode,profileId,firstTo=1,mods=[],controller='bot',engine=null,duoAi=null}={})=>{
   const profile=window.LocalBotLearning?.getProfile?.(profileId);if(!profile)throw Error('保存AIを選択してください');
   if(window.OriginalReplay?.game?.()?.isPlaying())throw Error('現在のプレイを終了してから開始してください');
   // TL / CUSTOM FT is owned by the saved room, not by the generic BOT
@@ -402,7 +402,7 @@ body.qp-local-mode .qp-local-settings-button{position:fixed!important;z-index:21
    const config=selectedQPConfig();// v5.38 (user: 裏選択してたのに反映されてない): the native QP adds duo_reversed only for a test mode named duo-reverse-*,
    // so a reversed DUO card (or duo_reversed in the AI launch list) keeps the reverse name
    const ml=Array.isArray(mods)?mods:[],rev=ml.includes('duo_reversed')?true:ml.includes('duo')?false:config.testMode==='duo-reverse-dead';
-   if(mode==='qp-duo')config.testMode=rev?'duo-reverse-dead':'duo-dead';if(mode==='qp-duo-ai'){config.testMode=rev?'duo-reverse-ai':'duo-ai';config.duoAi={profileId,engine};}
+   if(mode==='qp-duo')config.testMode=rev?'duo-reverse-dead':'duo-dead';if(mode==='qp-duo-ai'){config.testMode=rev?'duo-reverse-ai':'duo-ai';config.duoAi=duoAi||{profileId,engine};}/* v5.41 (user: bot同士のduo裏duo): duoAi = the partner when the main board is a BOT too */
    const game=await start(()=>LocalNative.qp(controller==='bot'?{...config,options:{...(config.options||{}),username:botName}}:config),'qp');return game;
   }
   if(mode==='tl'||mode==='custom'){

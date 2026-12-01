@@ -165,6 +165,11 @@
   const rows=en.map(e=>{const r=new Array(W).fill('gb'),c=Number(e.column)||0,z=Math.max(1,Number(e.size)||1);for(let x=c;x<c+z&&x<W;x++)r[x]=null;return r});return boardKey(b.slice(rows.length).concat(rows))}
  // how many lines the board rose from key a to key b (b = a moved up k rows with new rows under it), else 0
  function riseOf(a,b){const A=String(a).split('|'),B=String(b).split('|');if(A.length!==B.length)return 0;for(let k=1;k<=Math.min(20,A.length-1);k++){let ok=true;for(let y=0;y+k<A.length&&ok;y++)if(B[y]!==A[y+k])ok=false;if(ok&&A.slice(0,k).every(r=>!r.includes('1')))return k}return 0}
+ // v5.41 (user: 上昇後みてる回転の位置が動いてない): the key of the board a plan is made on. bot-ai plans on the board after the
+ // rising lines only when the piece is well above it (same test as bot-ai); otherwise on the board as it is now.
+ function planKey(state){const en=state?.garbageareentries||[],b=state?.board,f=state?.falling;if(!en.length||!b||!f)return boardKey(b);
+  const W=b[0]?.length||10,rows=en.map(e=>{const r=new Array(W).fill('gb'),c=Number(e.column)||0,z=Math.max(1,Number(e.size)||1);for(let x=c;x<c+z&&x<W;x++)r[x]=null;return r});
+  const nb=b.slice(rows.length).concat(rows),top=nb.findIndex(r=>r.some(c=>c!==null));return top<0||top>Math.ceil(f.y)+2?boardKey(nb):boardKey(b)}
  function boardKey(board){return board?.map(row=>row.map(c=>c===null?'0':'1').join('')).join('|')||''}
  function cachedNextMatches(game,cache){
   if(!cache?.plan?.pre||!cache?.plan?.route||!cache?.state)return false;
@@ -227,7 +232,12 @@
    // (bounded by the lock deadline), and drop a plan whose board has changed.
    // v4.8273: the plan is made on the board after the rise (bot-ai), so moving in
    // the air goes on; only a drop waits until the rise is done (see 'drop' below).
-   {const bk=futureKey(game.state);if(target&&!target.boardKey)target.boardKey=bk;
+   // v5.41 (user: 上昇後みてる回転の位置が動いてない / 上昇中の回転入れもできてない): the plan's key is the board it was made on
+   // (planKey). It still holds while that is the board now or the board after the rising lines; when the board really rises
+   // (or more lines join the rise) the plan moves up by the same k. Before, the check always used the after-rise board, so a
+   // plan made on the board as it was never moved when the lines came up, and the spin aimed at filled cells.
+   {const cur=boardKey(game.state.board),fut=futureKey(game.state);if(target&&!target.boardKey)target.boardKey=planKey(game.state);let bk=target?.boardKey;
+    if(target&&bk!==cur&&bk!==fut){const k1=riseOf(bk,cur);bk=k1>0?cur:riseOf(bk,fut)>0?fut:cur}
     // v5.39 (user: 裏duoで上昇時butter回転ができなくなってる): in reverse DUO the partner's attacks rise into the board one line at a
     // time, and every rise threw the plan away, so the piece fell and locked before its turns were done (no rotations). A
     // plain rise (the same board, k lines higher) with the piece still in the air keeps the plan, k rows higher.
@@ -255,7 +265,7 @@
       if(!humanActive)search=window.LocalCombatAI.createSearch(game,strategy,{fast:true,rootOnly:true,realtime:true,rootBudget:8,beamWidth:1,stepBudgetMs:1})
      }else search=createSearch(game,strategy,{realtime:true,humanActive,get dueAt(){return sync?(sync.ahead()?Math.max(game.getFrame(),pieceStart+minThink):Infinity):dueFrame},interval,rootBudget:humanActive?Math.min(16,pace.rootBudget):pace.rootBudget,beamWidth:humanActive?2:pace.beamWidth,stepBudgetMs:humanActive?1:pace.stepBudgetMs,maxDepth:Math.min(humanActive?3:pace.maxDepth,Math.max(focusTSpinForGame(game,strategy)?3:1,game._aiDepth==='visible'?1+LocalAIInformation.nextCount(game.options,game._aiNextCount):Number(game._aiDepth)||(interval>=30?3:2)))})
      // v5.39: the board the plan is made on (a rise while Butter thinks must move the plan too, not be taken as its board)
-     if(search)search._key=futureKey(game.state);
+     if(search)search._key=planKey(game.state);
     }
     attempts=0;rotations=0;
    }
@@ -282,9 +292,9 @@
     // Only commit an actually verified native route, never a theoretical
     // straight-drop estimate merely to satisfy the PPS clock.
     if(!result.done&&(hurry||due)&&result.best?.route){
-     result=search.finalize?.()||result;target=result.best||target;search=null;
+     result=search.finalize?.()||result;if(result.best&&search._key)result.best.boardKey=search._key;target=result.best||target;search=null;
      if(due&&!hurry)stats.forcedByPPS++;
-    }else if(result.done){target=result.best||target;search=null}
+    }else if(result.done){if(result.best&&search._key)result.best.boardKey=search._key;target=result.best||target;search=null}
     else return;
    }
    window.LocalAIPreview?.set(game,target);

@@ -3328,6 +3328,7 @@
             }
             return steps;
           }
+          if (!(tpl.then || []).length && !tpl.fire) return steps;
           const shots = tpl.then.length || 1;
           const slot = new Set(slotCells.map(([x, y]) => x + "," + y));
           for (let s = 0; s < shots; s++) {
@@ -3576,9 +3577,10 @@
           let best = null;
           const vs = (tpl.variants || [{}]).map((v) => ({ ...tpl, ...v }));
           const want = !!tpl.pc && !(opt && opt.pc === false), t0 = Date.now();
+          const LIM = opt && opt.maxMs || 2500, LIM2 = opt && opt.maxMs || 3e3;
           const done = (b, v) => {
             if (!want || addPC(b, v, 250)) return true;
-            return Date.now() - t0 > 2500;
+            return Date.now() - t0 > LIM;
           };
           let first = null;
           if (tpl.variants) {
@@ -3595,7 +3597,7 @@
                   break;
                 }
               }
-              if (first && Date.now() - t0 > 2500) return first;
+              if (first && Date.now() - t0 > LIM) return first;
             }
             if (first) return first;
           }
@@ -3615,11 +3617,11 @@
                 if (done(b, used)) return b;
                 first = first || b;
                 best = first;
-                if (Date.now() - t0 > 2500) return first;
+                if (Date.now() - t0 > LIM) return first;
               }
             }
             if (want && first && used0(k)) return first;
-            if (Date.now() - t0 > (best ? 2500 : 3e3)) break;
+            if (Date.now() - t0 > (best ? LIM : LIM2)) break;
           }
           if (first) return first;
           return best;
@@ -4187,6 +4189,47 @@
                 }
               }
               if (best) fixed = { piece: best.t, usedHold: best.uh, cells: best.cs.map(([x, y]) => [x, y + solid]), tpl: "\u88CFDUO: \u9001\u3089\u305A\u8010\u3048\u308B" };
+            }
+          }
+          if (!fixed && !input.human && !input.holdFire && input.mode !== "40l" && input.mode !== "blitz") {
+            const bb = board.map((r) => r.map(Boolean)).reverse(), BWd = (board[0] || []).length || 10;
+            let top = 0;
+            for (let y = 0; y < bb.length; y++) if (bb[y].some(Boolean)) top = y + 1;
+            const limit = Number(input.visibleHeight) || 20;
+            if (top + inc + oppThreat >= limit - (Number(globalThis.__DIEMARGIN) || 4)) {
+              try {
+                import_ai_spin_planner.default.setTables(TABLES);
+                import_ai_spin_planner.default.useRules({ allow180: true, slam: Number(input.gravity) >= (Number(globalThis.__SLAMG) || 0.5) });
+              } catch {
+              }
+              const rowsT = board.map((r) => r.reduce((m, c2, x) => c2 ? m | 1 << x : m, 0)), HH = rowsT.length;
+              let best = null;
+              const cur = String(input.current || "").toLowerCase(), hp = input.hold ? String(input.hold).toLowerCase() : (input.queue || [])[0] ? String(input.queue[0]).toLowerCase() : null;
+              for (const [t, uh] of [[cur, false], [hp, true]]) {
+                if (t !== "t" || uh && cur === "t") continue;
+                for (const p of import_ai_spin_planner.default.placements(rowsT, t, 4, 19, 8)) {
+                  if (!p.spin) continue;
+                  const cs = TABLES.shapes[t][p.r].map(([cx, cy]) => [p.x + cx, HH - 1 - (p.y + cy)]);
+                  const nb = bb.map((r) => r.slice());
+                  let bad = false;
+                  for (const [x, y] of cs) {
+                    if (!nb[y] || nb[y][x]) {
+                      bad = true;
+                      break;
+                    }
+                    nb[y][x] = true;
+                  }
+                  if (bad) continue;
+                  const lines = nb.filter((r) => r.filter(Boolean).length >= BWd).length;
+                  if (!lines) continue;
+                  const left = nb.filter((r) => r.filter(Boolean).length < BWd);
+                  let h = 0;
+                  for (let y = 0; y < left.length; y++) if (left[y].some(Boolean)) h = y + 1;
+                  const sc = lines * 100 + (p.spin === 2 ? 50 : 0) - h;
+                  if (!best || sc > best.sc) best = { t, uh, cs, sc, lines };
+                }
+              }
+              if (best) fixed = { piece: best.t, usedHold: best.uh, cells: best.cs.map(([x, y]) => [x, y + solid]), spin: 2, tpl: "\u5371\u967A: T-spin " + best.lines + " \u3067\u76F8\u6BBA" };
             }
           }
           const SLAM = Number(input.gravity) >= (Number(globalThis.__SLAMG) || 0.5);
