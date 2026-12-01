@@ -284,6 +284,9 @@ const QUIZ = (() => {
     }
     // fire: the template's T-spins (then), in order. When the next slot is closed (Godspin: a Z skim, a Z spin before the
     // TST; user 2026-11-30: Godspinも途中で終わってたり), a piece in hand goes where a line clear or a tuck opens a T-spin
+    // a template with no T-spin (then = []) ends when its shape is built (user 2026-12-01: SUSオープナーはこれで終わり); a PC
+    // finish, if any, is added after (addPC)
+    if (!(tpl.then || []).length && !tpl.fire) return steps;
     const shots = tpl.then.length || 1;
     const slot = new Set(slotCells.map(([x, y]) => x + "," + y));
     for (let s = 0; s < shots; s++) {
