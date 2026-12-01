@@ -232,8 +232,9 @@
     // time, and every rise threw the plan away, so the piece fell and locked before its turns were done (no rotations). A
     // plain rise (the same board, k lines higher) with the piece still in the air keeps the plan, k rows higher.
     if(target&&target.boardKey!==bk){const k=riseOf(target.boardKey,bk),f=game.state.falling;let kept=false;
-     if(k>0&&f&&!target.exec?.grounded){const top=bk.split('|').findIndex(r=>r.includes('1'));
-      if(top<0||top>Math.ceil(f.y)+2){const up=o=>o&&Number.isFinite(o.y)?{...o,y:o.y-k}:o;
+     // v5.40 (user: 段数上昇が起きた場合回転の時の置く場所も上昇ぶん上げる必要がある): also on the stack (a spin / tuck already
+     // soft-dropped): the stack and the piece both moved up k rows, so every place still to reach is k rows higher too
+     if(k>0&&f){{const up=o=>o&&Number.isFinite(o.y)?{...o,y:o.y-k}:o;
        if(target.final)target.final=up(target.final);if(target.trace)target.trace=target.trace.map(up);
        if(target.exec){for(const st of target.exec.steps||[])if(st.to)st.to=up(st.to);if(target.exec.pending?.to)target.exec.pending.to=up(target.exec.pending.to)}
        target.boardKey=bk;stats.riseKept=(stats.riseKept||0)+1;kept=true}}
