@@ -6,7 +6,7 @@
 // 数え方: ゲームが1フレーム進むたびに、TETR.IO 自身の集計(stats.tspins・stats.clears・置いたミノの数)の増え方を読む
 (() => {
   const W = window;
-  const SRC = 'https://kei1215.github.io/tetrio-hub/counter/tetrio-spin-counter.js';
+  const SRC = 'https://tetrio-hub.pages.dev/counter/tetrio-spin-counter.js';
   const ME = document.currentScript && document.currentScript.src;
   const TAG = '[spin-counter]';
 

@@ -235,7 +235,7 @@
      if(!confirm('ランキングに送りますか？\n名前: '+data.name+'\n高さ: '+data.altitude+'m (F'+data.floor+')'+(data.mods.length?'\nMOD: '+data.mods.join(', '):'')+'\n記録とリプレイが公開されます。'))return;
      const btn=send;if(btn){btn.disabled=true;btn.textContent='送信中…'}
      (async()=>{
-      let api='';try{api=(await (await fetch('https://kei1215.github.io/tetrio-hub/ranking/api.json',{cache:'no-store'})).json()).url||''}catch{}
+      let api='';try{api=(await (await fetch('https://tetrio-hub.pages.dev/ranking/api.json',{cache:'no-store'})).json()).url||''}catch{}
       if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api))return viaIssue('ゲームからの送信がまだ使えません。');
       let res;try{res=await (await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({data,ttr}),redirect:'follow'})).json()}catch(e){console.warn('[PB send]',e);return viaIssue('送信できませんでした。')}
       if(res?.ok)alert(res.text||'送りました');else alert('送れませんでした: '+(res?.text||'不明なエラー'));

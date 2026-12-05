@@ -6,7 +6,7 @@
 // ・操作中は、キー設定で使っているキーを TETR.IO のリプレイ操作(左右キーでのシークなど)に渡さない
 (() => {
   const W = window;
-  const SRC = 'https://kei1215.github.io/tetrio-hub/replay-edit/tetrio-replay-edit.js';
+  const SRC = 'https://tetrio-hub.pages.dev/replay-edit/tetrio-replay-edit.js';
   const ME = document.currentScript && document.currentScript.src;
   const TAG = '[replay-edit]';
 

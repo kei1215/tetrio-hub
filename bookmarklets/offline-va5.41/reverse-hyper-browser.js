@@ -6,7 +6,7 @@
 (() => {
   'use strict';
   if (window.__qpBrowserReverseHyperMusic) return;
-  const url = 'https://kei1215.github.io/tetrio-hub/patch/v4.8233/kugelhagel-overdrive.mp3';
+  const url = 'https://tetrio-hub.pages.dev/patch/v4.8233/kugelhagel-overdrive.mp3';
   const asset = '/res/bgm/qp-kugelhagel-overdrive.mp3';
   let nativeFailed = false;
 

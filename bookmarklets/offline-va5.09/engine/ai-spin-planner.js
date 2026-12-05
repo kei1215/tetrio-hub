@@ -65,6 +65,11 @@
  const sid=(x,y,r,spin,layer)=>((((layer*3+spin)*4+r)*NY+(y+YO))*NX+(x+XO));
  const qx=new Int8Array(8192),qy=new Int8Array(8192),qr=new Int8Array(8192),qt=new Int8Array(8192);
  function placements(rows,type,spawnX=4,spawnY=19,maxTail=3){
+  // v5.42 (user: まだ耐えられるのに自滅 / 出現位置が床についてたら死ぬ): the game spawns a piece with its top cell 23 rows up
+  // (Tetromino: boardHeight + 2.04, board 20 rows); 19 put it 2 rows lower, so a stack 20 high in the middle gave no move
+  // at all (the piece was then dropped where it spawned) and moves over 18-19 high columns were missed. Every caller
+  // passes 19 for "where the game spawns": on a 40-row board that is row 17 from the top.
+  if(spawnY===19&&rows.length>=23)spawnY=rows.length-23;
   const T=tables,shapes=T.bits[type],out=new Map();
   // v5.19: spawn column of any board width: centred, then moved so the piece fits (native tables centre the I on x)
   if(spawnX===4&&W!==10){const b=shapes[0];spawnX=Math.floor(W/2)-1;if(spawnX+b.minx<0)spawnX=-b.minx;if(spawnX+b.maxx>=W)spawnX=W-1-b.maxx}

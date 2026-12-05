@@ -1,7 +1,7 @@
 (() => {
   const W = window;
   // 公開している本体。更新の確認と再実行に使う
-  const SRC = 'https://kei1215.github.io/tetrio-hub/spin/tetrio-spin-console.js';
+  const SRC = 'https://tetrio-hub.pages.dev/spin/tetrio-spin-console.js';
   // いま実行しているこのファイル自身の URL(script タグで読んだとき)
   const ME = document.currentScript && document.currentScript.src;
   const KEEP = ['on', 'sec', 'dir', 'angle', 'marker', 'group', 'mode', 'step', 'spinDir', 'big', 'alt', 'rot', 'target', 'panelClosed'];

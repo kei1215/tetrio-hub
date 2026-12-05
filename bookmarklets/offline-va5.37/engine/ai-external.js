@@ -377,7 +377,7 @@ onmessage = async (e) => { const m = e.data;
   $('[data-a="stop"]').onclick = () => { try { window.LocalAIRoom?.stop?.(); try { window.LocalNative?.resetResults?.(); window.LocalNative?.view?.('play1p'); } catch {} status('終了しました'); } catch (e) { status(e.message); } };
   // v4.8285 (user: アプリ内でそれぞれのAIをインストールする簡単な窓口): one-click install of the
   // published packages (docs/ext-ai/catalog.json on tetrio-hub Pages); same store as 外部AIを読み込む.
-  const CAT = 'https://kei1215.github.io/tetrio-hub/ext-ai/';
+  const CAT = 'https://tetrio-hub.pages.dev/ext-ai/';
   fetch(CAT + 'catalog.json', { cache: 'no-store' }).then(r => r.json()).then(list => {
    const sel = $('select[data-k="cat"]');
    list.forEach((pkg, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = pkg.label; sel.appendChild(o); });
