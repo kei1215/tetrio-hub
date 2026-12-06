@@ -1,42 +1,42 @@
 {
  "version": "4.9999",
- "base": "https://github.com/kei1215/tetrio-hub/releases/download/patch-v5.42/",
+ "base": "https://github.com/kei1215/tetrio-hub/releases/download/patch-v5.43/",
  "files": {
   "tetrio-patch-Linux-vA4.9999.sh": {
-   "sha256": "7130bd0af82269bd16ae995f28cd28a2ee196569bfdaf31d1dd6c1034b3b661d",
-   "size": 59926014
+   "sha256": "7fb065f9fa5bebaf1870adaecbd26ed5bf6023f2029812a9eacc67f8eacca95d",
+   "size": 59931716
   },
   "tetrio-patch-Linux-vO4.9999.sh": {
-   "sha256": "5934e863117f5fa1319313ed9d0a75a279dc07fa0b5d87d81f3f0594cffbf99a",
-   "size": 58806361
+   "sha256": "29d07bc58ef84839958f72f84452643ff0eee9f6b8c3e3be02b40a061c90a504",
+   "size": 58812066
   },
   "tetrio-patch-Linux-vR4.9999.sh": {
-   "sha256": "7406c90a206e2d8242553f725ab9b892c8d92ab419381b6fed025118acaae612",
-   "size": 6105480
+   "sha256": "f060c8c6aa8983453d3f3814cf3dbd91fb74bd8254d726f01a138a6e60eac48e",
+   "size": 6111181
   },
   "tetrio-patch-Mac-vA4.9999.command": {
-   "sha256": "93c54cf20fdf39af4f50f830779f41a747a38877171a10a80a04e6ef73e02e07",
-   "size": 59926008
+   "sha256": "c3119cc2f596e0c9d2ea537e48a06375e9c053eeffe6b63e69210abf4eb7be70",
+   "size": 59931710
   },
   "tetrio-patch-Mac-vO4.9999.command": {
-   "sha256": "003a87773f7356124b1db75b6b72873a12c97c42f59e4623794c157d8c9a7e31",
-   "size": 58806355
+   "sha256": "db4f3b953f24b7c3e5b0c03ed9dd12f6a1511523d6892870f8a45f7fce8589d6",
+   "size": 58812060
   },
   "tetrio-patch-Mac-vR4.9999.command": {
-   "sha256": "356e6351ea9cfd2189f917340ff549aa8b3f04a6581850af8249c9f4e1af0b34",
-   "size": 6105474
+   "sha256": "1f2a64a010f1f574da895aba3654074c90f80d87ad87d53190bc7e08940fb73f",
+   "size": 6111175
   },
   "tetrio-patch-Windows-vA4.9999.cmd": {
-   "sha256": "56cc981fdc91b2565d95f9fb3a981b2baee26a20ed9df90a2c8e3582473c0bc3",
-   "size": 59439407
+   "sha256": "6c271791c17685efa954a41d939376ae69f8454e7e2071d4b147d315a84d9016",
+   "size": 59445063
   },
   "tetrio-patch-Windows-vO4.9999.cmd": {
-   "sha256": "fab3fc7137979e5851e8f9633ec6f33e8be4b07d41f0f10c2b08f9650d86d01a",
-   "size": 58328857
+   "sha256": "3bb88825dedf398dba677918d382b741a82d19e53ea01a1b3c3e43bf63b47f15",
+   "size": 58334515
   },
   "tetrio-patch-Windows-vR4.9999.cmd": {
-   "sha256": "aaae0c70599e815310868808583804f9955395365b64b273c5164fc68a5eae6a",
-   "size": 6056556
+   "sha256": "74dc6411b2a5a92d78e899d1ca5e1a4f7e6d13431c31a5b4cbc2aa1ac0a29760",
+   "size": 6062210
   }
  }
 }
