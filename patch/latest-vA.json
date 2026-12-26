@@ -1,18 +1,18 @@
 {
- "version": "5.65",
- "base": "https://github.com/kei1215/tetrio-hub/releases/download/patch-v5.65/",
+ "version": "5.66",
+ "base": "https://github.com/kei1215/tetrio-hub/releases/download/patch-v5.66/",
  "files": {
-  "tetrio-patch-Linux-vA5.65.sh": {
-   "sha256": "d63b883361e0ae304c726a679bc9587e9ec2bffa2b216c4681f760f4681221b2",
-   "size": 62544295
+  "tetrio-patch-Linux-vA5.66.sh": {
+   "sha256": "a67ead08414a80d2f21e5a7e1c0ae0d1dd9f8b09116009847fa209d3a0d5b1dd",
+   "size": 62544799
   },
-  "tetrio-patch-Mac-vA5.65.command": {
-   "sha256": "3a7c322ba0e4a319534224d1133d29a59ecb763989320292529405c2ee657a79",
-   "size": 62544289
+  "tetrio-patch-Mac-vA5.66.command": {
+   "sha256": "7f863d204be567be129cffc0b8a9a88b289db2dce5161a9f9af78f230a8589c0",
+   "size": 62544793
   },
-  "tetrio-patch-Windows-vA5.65.cmd": {
-   "sha256": "3fa32b6cb2097c337ea9c92456a0854c07ba07edb436d087be84ff1d4da49651",
-   "size": 62036401
+  "tetrio-patch-Windows-vA5.66.cmd": {
+   "sha256": "68e8c03d8a9f781baa8336067c35e142fe85040ddb71ca4c1b054cf536b24423",
+   "size": 62036901
   }
  }
 }
